@@ -1,0 +1,13 @@
+body[data-window="shot"] { background: #000; }
+.shot-stage { position: fixed; inset: 0; }
+.shot-canvas { position: absolute; inset: 0; width: 100vw; height: 100vh; touch-action: none; }
+.shot-hint { position: fixed; top: 24px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 12px; font-size: 13px; pointer-events: none; }
+.shot-bar { position: fixed; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 14px; z-index: 10; }
+.sb { width: 34px; height: 34px; border: none; background: transparent; border-radius: 9px; display: grid; place-items: center; cursor: pointer; }
+.sb:hover { background: rgb(var(--accent-rgb) / 0.18); }
+.sb.on { background: var(--accent); color: #fff; }
+.sb:disabled { opacity: 0.4; }
+.sb-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.sb-color { width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); cursor: pointer; padding: 0; }
+.sb-color.on { border-color: #fff; transform: scale(1.15); }
+.shot-text { position: fixed; background: transparent; border: 1px dashed currentColor; outline: none; font-weight: 600; font-family: "Segoe UI Variable", "Segoe UI", sans-serif; min-width: 120px; padding: 0 4px; }

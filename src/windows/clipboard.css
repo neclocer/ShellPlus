@@ -1,0 +1,16 @@
+.clip-pop { position: fixed; inset: 6px; border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; }
+.clip-search { flex: 1; border: none; outline: none; background: transparent; font-size: 15px; user-select: text; }
+.clip-list { flex: 1; min-height: 0; padding: 0 6px 6px; }
+.clip-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.clip-row:hover { background: rgb(var(--accent-rgb) / 0.1); }
+.clip-row.on { background: rgb(var(--accent-rgb) / 0.22); }
+.clip-ic { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: rgb(var(--panel-rgb) / 0.6); flex-shrink: 0; color: var(--dim); }
+.clip-text { font-size: 13px; line-height: 1.35; max-height: 3.9em; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
+.clip-thumb { max-width: 100%; max-height: 90px; border-radius: 8px; }
+.clip-meta { font-size: 11px; color: var(--dim); margin-top: 3px; }
+.clip-tools { display: flex; gap: 2px; opacity: 0; transition: opacity 0.12s; }
+.clip-row:hover .clip-tools, .clip-row.on .clip-tools { opacity: 1; }
+.clip-tools button { width: 24px; height: 24px; border: none; border-radius: 6px; background: transparent; cursor: pointer; display: grid; place-items: center; color: var(--dim); }
+.clip-tools button:hover { background: var(--line); color: var(--text); }
+.clip-tools button.on { color: var(--accent); opacity: 1; }
+.clip-foot { font-size: 11px; padding: 6px 12px 8px; border-top: 1px solid var(--line); }

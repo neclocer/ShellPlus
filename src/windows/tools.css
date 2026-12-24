@@ -1,0 +1,47 @@
+.tool .titlebar { gap: 6px; }
+.tabs-strip { display: flex; gap: 4px; margin-left: 12px; overflow-x: auto; max-width: 60vw; }
+.ttab { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px; border-radius: 8px; background: rgb(var(--panel-rgb) / 0.4); cursor: pointer; font-size: 12.5px; max-width: 200px; flex-shrink: 0; }
+.ttab.on { background: rgb(var(--accent-rgb) / 0.25); }
+.ttab .x { width: 18px; height: 18px; border: none; background: transparent; border-radius: 4px; display: grid; place-items: center; cursor: pointer; color: var(--dim); }
+.ttab .x:hover { background: var(--line); color: var(--text); }
+.tool-body { flex: 1; min-height: 0; display: flex; }
+.tool-side { width: 210px; flex-shrink: 0; padding: 12px 8px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.tool-side .label { margin: 0 8px 4px; }
+.side-item { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: none; background: transparent; border-radius: 8px; cursor: pointer; text-align: left; font-size: 13px; }
+.side-item:hover { background: rgb(var(--accent-rgb) / 0.15); }
+.side-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.term-area { flex: 1; min-width: 0; position: relative; padding: 8px 4px 4px 10px; }
+.term-pane { position: absolute; inset: 8px 4px 4px 10px; }
+.term-pane .xterm { height: 100%; }
+.term-pane .xterm-viewport { background: transparent !important; }
+.term-overlay { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; z-index: 5; }
+
+.files-body { flex: 1; min-height: 0; display: flex; gap: 0; }
+.fpanel { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fpanel-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.fpanel-head .path { flex: 1; height: 30px; font-size: 12.5px; }
+.fpanel-head .input { height: 30px; }
+.fsplit { width: 44px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+.flist { flex: 1; min-height: 0; }
+.frow { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; font-size: 13px; cursor: default; border-radius: 6px; margin: 0 4px; }
+.frow:hover { background: rgb(var(--accent-rgb) / 0.08); }
+.frow.sel { background: rgb(var(--accent-rgb) / 0.22); }
+.frow.fhead { height: 26px; font-size: 11.5px; color: var(--dim); border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; }
+.frow.fhead:hover { background: transparent; }
+.c-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.c-name svg { flex-shrink: 0; color: var(--accent); }
+.c-size { width: 70px; text-align: right; }
+.c-date { width: 110px; }
+.c-perm { width: 84px; font-size: 11.5px; }
+.c-own { width: 70px; overflow: hidden; text-overflow: ellipsis; }
+.queue { height: 150px; border-top: 1px solid var(--line); display: flex; flex-direction: column; flex-shrink: 0; }
+.queue-list { flex: 1; min-height: 0; padding-bottom: 6px; }
+.qrow { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 12px; font-size: 12.5px; }
+.qbar { flex: 1; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.qbar > div { height: 100%; background: var(--accent); transition: width 0.2s; }
+.qbar > div.done { background: var(--ok); }
+.qbar > div.error { background: var(--err); }
+.ctx { position: fixed; z-index: 3000; padding: 4px; border-radius: 12px; min-width: 210px; display: flex; flex-direction: column; }
+.ctx button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: none; background: transparent; border-radius: 8px; cursor: pointer; text-align: left; font-size: 13px; }
+.ctx button:hover { background: rgb(var(--accent-rgb) / 0.18); }
+.ctx button.danger:hover { background: rgba(248, 113, 113, 0.2); }

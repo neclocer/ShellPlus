@@ -1,0 +1,18 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.log
+/release/
+*.tsbuildinfo
+
+# Локальные файлы, которые не должны попасть в репозиторий
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

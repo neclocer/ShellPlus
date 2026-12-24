@@ -1,0 +1,21 @@
+.widgets-stage { position: fixed; inset: 0; }
+.wgrid { position: absolute; inset: 0; background-image: radial-gradient(circle, rgb(var(--accent-rgb) / 0.5) 1.5px, transparent 1.6px); pointer-events: none; }
+.widgets-stage.edit { background: rgba(0, 0, 0, 0.18); }
+.widget { position: absolute; border-radius: 18px; overflow: hidden; }
+.widgets-stage.edit .widget { cursor: grab; outline: 1.5px dashed rgb(var(--accent-rgb) / 0.6); outline-offset: 3px; }
+.widget.dragging { cursor: grabbing; opacity: 0.85; }
+.w-pad { padding: 14px 16px; }
+.w-clock { font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.wtools { position: absolute; top: 6px; right: 6px; display: flex; gap: 3px; }
+.wtools button { height: 22px; min-width: 22px; padding: 0 5px; border-radius: 6px; border: none; background: rgb(var(--panel-rgb) / 0.9); cursor: pointer; font-size: 11px; display: grid; place-items: center; }
+.wtools button.on { background: var(--accent); color: #fff; }
+.wpalette { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 16px; flex-wrap: wrap; max-width: 90vw; }
+.w-note { width: 100%; height: 100%; border: none; background: transparent; resize: none; outline: none; padding: 14px 16px; line-height: 1.45; user-select: text; }
+.w-cover { width: 64px; height: 64px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: rgb(var(--accent-rgb) / 0.2); flex-shrink: 0; }
+.w-cover img { width: 100%; height: 100%; object-fit: cover; }
+.pixel { width: 100%; height: 100%; border: none; background: transparent; cursor: pointer; display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); gap: 3px; padding: 14px; }
+.pixel i { border-radius: 50%; background: var(--line); transition: background 0.25s, box-shadow 0.25s; }
+.pixel i.on { background: var(--accent); box-shadow: 0 0 6px rgb(var(--accent-rgb) / 0.8); }
+/* Стиль «точки»: всё как на точечном дисплее */
+.widgets-stage.dots .widget { background-image: radial-gradient(circle, rgb(255 255 255 / 0.06) 1px, transparent 1.2px); background-size: 6px 6px; }
+.widgets-stage.dots .w-clock { font-family: var(--mono); letter-spacing: 0.04em; text-shadow: 0 0 10px rgb(var(--accent-rgb) / 0.6); }
