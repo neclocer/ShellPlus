@@ -1,4 +1,3 @@
-// Вкладка «Буфер» острова: последние записи, клик — скопировать.
 import { useEffect, useState } from "react";
 import { L } from "../../components/Icon";
 import { api, on } from "../../lib/ipc";

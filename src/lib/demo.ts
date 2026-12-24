@@ -1,4 +1,3 @@
-// Демо-данные для просмотра интерфейса в обычном браузере (npm run dev, ?w=island и т.п.).
 import type { Config, MediaState, Weather, Wheel } from "./types";
 
 export const demoConfig: Config = {

@@ -29,8 +29,6 @@ export function Head({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-// ---------------- Приветствие ----------------
-
 export function Welcome() {
   return (
     <div>
@@ -60,8 +58,6 @@ export function Welcome() {
     </div>
   );
 }
-
-// ---------------- Вид и темы ----------------
 
 function ThemeCard({ id, name, desc, active, mode }: { id: string; name: string; desc: string; active: boolean; mode: "light" | "dark" }) {
   const [, patch] = useSection("general");
@@ -172,8 +168,6 @@ export function Appearance() {
   );
 }
 
-// ---------------- Общие ----------------
-
 const HOTKEY_NAMES: Record<string, string> = {
   clipboard: "История буфера обмена",
   screenshot: "Скриншот области",
@@ -216,8 +210,6 @@ export function General() {
     </div>
   );
 }
-
-// ---------------- Остров ----------------
 
 export function PinnedApps({ apps, onChange }: { apps: PinnedApp[]; onChange: (a: PinnedApp[]) => void }) {
   const add = async () => {
@@ -334,7 +326,6 @@ export function IslandSettings() {
   );
 }
 
-/** Редактор «Главной»: блоки двигаются по сетке 6×3, меняют размер, лишние уходят в палитру. */
 function HomeEditor() {
   const [isl, patch] = useSection("island");
   const blocks = isl.home;
@@ -414,8 +405,6 @@ function HomeEditor() {
   );
 }
 
-// ---------------- Колёса ----------------
-
 export function WheelsSection() {
   const wheels = useApp((s) => s.wheels);
   return (
@@ -445,8 +434,6 @@ export function WheelsSection() {
     </div>
   );
 }
-
-// ---------------- Музыка ----------------
 
 export function MusicSettings() {
   const [m, patch] = useSection("music");
@@ -494,8 +481,6 @@ export function MusicSettings() {
     </div>
   );
 }
-
-// ---------------- Погода ----------------
 
 export function WeatherSettings() {
   const [w, patch] = useSection("weather");
@@ -562,8 +547,6 @@ export function WeatherSettings() {
     </div>
   );
 }
-
-// ---------------- О программе ----------------
 
 export function About() {
   const [info, setInfo] = useState<{ version: string; config_dir: string; data_dir: string } | null>(null);
@@ -637,8 +620,6 @@ function Updates() {
   );
 }
 
-// ---------------- Док ----------------
-
 type MmStatus = { monitors: number; changed: boolean; needs_restart: boolean };
 
 export function DockSettings() {
@@ -706,8 +687,6 @@ export function DockSettings() {
   );
 }
 
-// ---------------- Виджеты ----------------
-
 export function WidgetsSettings() {
   const [w, patch] = useSection("widgets");
   return (
@@ -728,8 +707,6 @@ export function WidgetsSettings() {
     </div>
   );
 }
-
-// ---------------- Скриншоты и буфер ----------------
 
 export function ToolsSettings() {
   const [sh, patchShot] = useSection("screenshots");
@@ -934,7 +911,6 @@ const WE_SKIPPED: Record<string, string> = {
   other: "прочих объектов",
 };
 
-/** Импорт обоев из Wallpaper Engine и их свойства. */
 function WeImport() {
   const [wp, patch] = useSection("wallpaper");
   const [busy, setBusy] = useState(false);

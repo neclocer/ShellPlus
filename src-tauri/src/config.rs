@@ -1,7 +1,3 @@
-//! Конфиг: по TOML-файлу на модуль в %APPDATA%\ShellPlus\.
-//!
-//! Секции хранятся как JSON-значения: так неизвестные поля не теряются при
-//! сохранении, а недостающие подставляются из значений по умолчанию.
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -10,7 +6,6 @@ use std::path::{Path, PathBuf};
 
 pub const CONFIG_VERSION: i64 = 1;
 
-/// Все секции конфига. Каждая лежит в своём файле `<имя>.toml`.
 pub const SECTIONS: &[&str] = &[
     "general", "island", "music", "weather", "servers", "dock", "widgets", "wallpaper", "clipboard",
     "screenshots", "mascot", "mods",
@@ -31,17 +26,15 @@ pub fn wheels_dir() -> PathBuf {
 pub fn default_section(name: &str) -> Value {
     let v = match name {
         "general" => json!({
-            "theme": "dark",            // system | light | dark | time
-            "preset": "glass",          // glass | graphite | neon
+            "theme": "dark",
+            "preset": "glass",
             "accent": "#7c5cff",
             "accent_from_cover": true,
             "blur": 24,
             "opacity": 0.72,
-            "reduce_motion": "system",  // system | on | off
-            "own_explorer": true,       // папки из ShellPlus (колесо, док) открывать в своём проводнике
+            "reduce_motion": "system",
+            "own_explorer": true,
             "autostart": false,
-            // Проверять обновления по этому адресу (манифест JSON). После публикации на GitHub
-            // Releases можно оставить raw-ссылку на update.json в репозитории.
             "update_url": "https://raw.githubusercontent.com/neclocer/ShellPlus/main/update.json",
             "auto_update_check": true,
             "font": "Segoe UI Variable",
@@ -56,10 +49,10 @@ pub fn default_section(name: &str) -> Value {
         }),
         "island" => json!({
             "enabled": true,
-            "position": "center",       // center | left | right | bottom | custom (перетащили мышью)
+            "position": "center",
             "custom_x": 0,
             "custom_y": 0,
-            "yield": "maximized",       // off | ctrl | maximized: уступать место вкладкам браузера
+            "yield": "maximized",
             "monitor": 0,
             "offset_y": 8,
             "offset_x": 24,
@@ -68,7 +61,7 @@ pub fn default_section(name: &str) -> Value {
             "expanded_width": 720,
             "expanded_height": 420,
             "radius": 22,
-            "hide_mode": "never",       // fullscreen | games | always | never
+            "hide_mode": "never",
             "collapse_delay_ms": 400,
             "show": {
                 "time": true, "weather": true, "music": true,
@@ -89,7 +82,7 @@ pub fn default_section(name: &str) -> Value {
             "lyrics": true,
             "lyrics_overlay": true,
             "lyrics_offset_ms": 0,
-            "lyrics_position": "bottom-left", // bottom-left | bottom-center | center
+            "lyrics_position": "bottom-left",
             "lyrics_size": 34,
             "track_cards": true
         }),
@@ -116,11 +109,10 @@ pub fn default_section(name: &str) -> Value {
             "icon_size": 48,
             "autohide": true,
             "hide_taskbar": false,
-            // При двух мониторах выключать в Windows «Показывать панель задач на всех дисплеях» (вернётся при выходе).
             "mm_off": true,
             "show_running": true,
-            "show_start": true,         // кнопка «Пуск» слева
-            "show_system": true,        // справа: трей, язык, сеть, громкость, часы
+            "show_start": true,
+            "show_system": true,
             "show_seconds": false
         }),
         "widgets" => json!({
@@ -133,11 +125,11 @@ pub fn default_section(name: &str) -> Value {
                 {"id": "timer", "kind": "timer", "x": 1, "y": 1, "w": 1, "h": 1}
             ],
             "note": "",
-            "style": "glass"            // glass | dots
+            "style": "glass"
         }),
         "wallpaper" => json!({
             "enabled": false,
-            "kind": "video",            // video | image | shader | html
+            "kind": "video",
             "path": "",
             "shader": "waves",
             "fps": 30,
@@ -160,12 +152,12 @@ pub fn default_section(name: &str) -> Value {
             "upload_url": ""
         }),
         "mods" => json!({
-            "enabled": [],      // id включённых модов
-            "settings": {}      // настройки по id: { "<id>": { ... } }
+            "enabled": [],
+            "settings": {}
         }),
         "mascot" => json!({
             "enabled": false,
-            "kind": "vrm",              // vrm | sprite
+            "kind": "vrm",
             "model": "",
             "scale": 1.0,
             "walk_speed": 1.0,
@@ -183,7 +175,6 @@ pub fn default_section(name: &str) -> Value {
     v
 }
 
-/// Сливает `over` поверх `base` рекурсивно (объекты), остальное заменяется.
 pub fn merge(base: &mut Value, over: &Value) {
     match (base, over) {
         (Value::Object(b), Value::Object(o)) => {
@@ -200,7 +191,6 @@ pub fn merge(base: &mut Value, over: &Value) {
     }
 }
 
-/// Убирает null, которые TOML не умеет хранить.
 fn strip_nulls(v: &Value) -> Value {
     match v {
         Value::Object(m) => {
@@ -220,7 +210,6 @@ fn strip_nulls(v: &Value) -> Value {
 #[derive(Debug, Clone)]
 pub struct Config {
     pub sections: BTreeMap<String, Value>,
-    /// Последнее содержимое, записанное нами: чтобы не реагировать на свои же записи.
     pub last_written: BTreeMap<String, String>,
 }
 
@@ -283,7 +272,6 @@ impl Config {
         self.get(section, key).as_f64().unwrap_or(0.0)
     }
 
-    /// Заменяет секцию (поверх значений по умолчанию) и пишет файл.
     pub fn set_section(&mut self, name: &str, value: Value) -> Result<(), String> {
         if !SECTIONS.contains(&name) {
             return Err(format!("Неизвестная секция {name}"));
@@ -301,7 +289,6 @@ impl Config {
         Ok(())
     }
 
-    /// Перечитывает файл секции после внешней правки. Возвращает true, если что-то поменялось.
     pub fn reload_file(&mut self, path: &Path) -> Result<bool, ConfigError> {
         let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else { return Ok(false) };
         if !SECTIONS.contains(&stem) || path.extension().and_then(|e| e.to_str()) != Some("toml") {

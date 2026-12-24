@@ -1,4 +1,3 @@
-// Окно настроек: всё настраивается здесь, без ручной правки файлов.
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { L } from "../../components/Icon";

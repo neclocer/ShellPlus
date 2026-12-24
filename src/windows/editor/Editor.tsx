@@ -1,4 +1,3 @@
-// Редактор колёс: паутина узлов на React Flow, панель свойств и живое превью колеса.
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   Background,
@@ -97,7 +96,6 @@ function Editor() {
     setTimeout(() => rf.fitView({ padding: 0.25, duration: 400 }), 60);
   };
 
-  // Колесо поменяли снаружи (файлом) и у нас нет несохранённых правок — подхватываем.
   useEffect(() => {
     if (!currentId || !draft) return;
     const ext = wheels.find((w) => w.id === currentId);
@@ -112,7 +110,6 @@ function Editor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wheels]);
 
-  /** Изменение колеса с записью в историю (Ctrl+Z). */
   const commit = useCallback(
     (fn: (w: Wheel) => void) => {
       setDraft((cur) => {
@@ -144,7 +141,6 @@ function Editor() {
     setSaveState("dirty");
   };
 
-  // Автосохранение.
   useEffect(() => {
     if (!draft || saveState !== "dirty") return;
     const t = setTimeout(async () => {
@@ -161,7 +157,6 @@ function Editor() {
     return () => clearTimeout(t);
   }, [draft, saveState]);
 
-  // Горячие клавиши редактора.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -177,7 +172,6 @@ function Editor() {
 
   const probs = useMemo(() => (draft ? problems(draft) : new Map<string, string>()), [draft]);
 
-  // Узлы React Flow строятся из колеса; при перетаскивании живут своей жизнью до отпускания.
   useEffect(() => {
     if (!draft) return setNodes([]);
     setNodes((prev) => {
@@ -277,7 +271,6 @@ function Editor() {
     [commit],
   );
 
-  /** Новый узел: цепляется к ближайшему центру или подменю, если рядом. */
   const addNodeAt = (type: ActionType | "none", flowPos: { x: number; y: number }) => {
     if (!draft) return;
     const item = newItem(type, flowPos);
@@ -310,7 +303,6 @@ function Editor() {
       addNodeAt(type, rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
       return;
     }
-    // Перетащили файл .wheel — импорт.
     const file = e.dataTransfer.files?.[0];
     if (file && file.name.toLowerCase().endsWith(".wheel")) importText(file.text());
   };
@@ -360,7 +352,6 @@ function Editor() {
     commit((w) => {
       const f = find(w, it.id);
       if (!f) return;
-      // Подменю стало обычным действием — его дети не теряются, а становятся свободными узлами.
       if (f.item.children?.length && !it.children) w.loose = [...(w.loose ?? []), ...f.item.children];
       Object.keys(f.item).forEach((k) => delete (f.item as unknown as Record<string, unknown>)[k]);
       Object.assign(f.item, it);
@@ -384,7 +375,6 @@ function Editor() {
     if (!inTauri) return;
     const p = await openDialog({ multiple: false, filters: [{ name: "Колесо", extensions: ["wheel", "json"] }] });
     if (typeof p === "string") {
-      // Файл читает ядро.
       try {
         const w = await api.importWheelFile(p);
         toast(`Колесо «${w.name}» импортировано`);
@@ -412,7 +402,6 @@ function Editor() {
 
   const sel = draft && selected && selected !== HUB ? find(draft, selected) : null;
 
-  // Подсветка в превью: какой сектор сейчас выбран в паутине.
   const previewState = useMemo(() => {
     if (!draft || !sel) return { hover: { ring: 0, index: -1 }, openSub: null as number | null };
     if (sel.parent === null) {

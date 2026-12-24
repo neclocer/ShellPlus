@@ -1,6 +1,3 @@
-//! Громкость того, что сейчас играет в Windows (захват WASAPI loopback), для обоев,
-//! которые реагируют на музыку. Работает, только пока такие обои включены,
-//! шлёт в окно обоев `audio://level` {level, bass} примерно 30 раз в секунду.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::AppHandle;
@@ -63,11 +60,10 @@ mod imp {
                     cap.GetBuffer(&mut data, &mut frames, &mut flags, None, None)?;
                     let silent = flags & (AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) != 0;
                     if !silent && !data.is_null() && bits == 32 {
-                        // Общий формат микшера Windows почти всегда float32.
                         let s = std::slice::from_raw_parts(data as *const f32, frames as usize * channels);
                         for f in s.chunks(channels) {
                             let m = f.iter().sum::<f32>() / channels as f32;
-                            lp += (m - lp) * 0.02; // ~150 Гц при 48 кГц
+                            lp += (m - lp) * 0.02;
                             sum += m * m;
                             sum_lp += lp * lp;
                             count += 1;
@@ -79,7 +75,6 @@ mod imp {
                 let (rms, rms_lp) = if count > 0 { ((sum / count as f32).sqrt(), (sum_lp / count as f32).sqrt()) } else { (0.0, 0.0) };
                 let target = (rms * 4.0).min(1.0);
                 let target_b = (rms_lp * 8.0).min(1.0);
-                // Быстро растёт, плавно спадает.
                 level = if target > level { target } else { level * 0.85 + target * 0.15 };
                 bass = if target_b > bass { target_b } else { bass * 0.8 + target_b * 0.2 };
                 let _ = app.emit_to("wallpaper", "audio://level", serde_json::json!({ "level": level, "bass": bass }));

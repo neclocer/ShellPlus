@@ -1,9 +1,7 @@
 import { create } from "zustand";
 
 interface TimerState {
-  /** Время окончания (ms), если идёт */
   endAt: number | null;
-  /** Остаток на паузе (ms) */
   left: number;
   total: number;
   label: string;
@@ -41,7 +39,6 @@ export function timerLeft(s: { endAt: number | null; left: number }): number {
   return s.endAt ? Math.max(0, s.endAt - Date.now()) : s.left;
 }
 
-/** Короткий мягкий сигнал окончания таймера (без файлов звуков). */
 export function chime() {
   try {
     const ctx = new AudioContext();
@@ -61,6 +58,5 @@ export function chime() {
     });
     setTimeout(() => ctx.close(), 1500);
   } catch {
-    /* звук недоступен — не страшно */
   }
 }

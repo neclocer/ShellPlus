@@ -1,4 +1,3 @@
-// Текст песни крупно поверх обоев: окно под обычными окнами, клики проходят насквозь.
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect } from "react";
 import { api } from "../lib/ipc";

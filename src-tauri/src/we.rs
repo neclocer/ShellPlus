@@ -1,14 +1,3 @@
-//! Импорт обоев Wallpaper Engine (экспериментально).
-//!
-//! Видео- и веб-обои просто указывают на свой файл. Сцену (`scene.pkg`) распаковываем:
-//! архив PKG → файлы, текстуры TEX → PNG, а `scene.json` с моделями и материалами
-//! сводим к простому описанию слоёв (`scene.shellplus.json`), которое рисует окно обоев.
-//! Поддерживаются слои-картинки, параллакс от мыши, простые частицы и свойства из project.json.
-//! Эффекты-шейдеры, текст со скриптами, «марионеточная» анимация и звуки пропускаются
-//! и честно пересчитываются в `skipped`.
-//!
-//! Форматы PKG и TEX описаны по открытым описаниям сообщества (RePKG, linux-wallpaperengine);
-//! код написан с нуля.
 
 use serde::Serialize;
 use serde_json::{json, Map, Value};
@@ -17,18 +6,13 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Serialize)]
 pub struct ImportResult {
-    /// video | html | scene
     pub kind: String,
     pub title: String,
-    /// Файл видео/страницы или папка распакованной сцены.
     pub path: String,
     pub properties: Value,
-    /// Что пропущено при упрощении сцены (только для сцен).
     pub skipped: Value,
     pub layers: usize,
 }
-
-// ---------------- PKG ----------------
 
 struct Reader<'a> {
     b: &'a [u8],
@@ -49,7 +33,6 @@ impl<'a> Reader<'a> {
         self.p += n;
         Ok(s)
     }
-    /// Строка с длиной (int32) впереди.
     fn str_i32(&mut self) -> Result<String, String> {
         let n = self.i32()?;
         if !(0..=4096).contains(&n) {
@@ -57,7 +40,6 @@ impl<'a> Reader<'a> {
         }
         Ok(String::from_utf8_lossy(self.bytes(n as usize)?).into_owned())
     }
-    /// Строка до нулевого байта (не длиннее max).
     fn str_nul(&mut self, max: usize) -> Result<String, String> {
         let start = self.p;
         while self.p < self.b.len() && self.p - start < max {
@@ -72,7 +54,6 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Читает архив PKG: имя файла → содержимое.
 pub fn read_pkg(data: &[u8]) -> Result<HashMap<String, Vec<u8>>, String> {
     let mut r = Reader::new(data);
     let magic = r.str_i32()?;
@@ -99,14 +80,10 @@ pub fn read_pkg(data: &[u8]) -> Result<HashMap<String, Vec<u8>>, String> {
     Ok(out)
 }
 
-// ---------------- TEX ----------------
-
-/// Читает текстуру TEX и возвращает первую картинку (первый кадр, верхний мип) в RGBA.
 pub fn read_tex(data: &[u8]) -> Result<image::RgbaImage, String> {
     read_tex_opts(data, false)
 }
 
-/// `rg_as_flow`: двухканальную текстуру читать как карту направлений (R, G), а не как яркость с прозрачностью.
 pub fn read_tex_opts(data: &[u8], rg_as_flow: bool) -> Result<image::RgbaImage, String> {
     let mut r = Reader::new(data);
     let m1 = r.str_nul(16)?;
@@ -138,7 +115,6 @@ pub fn read_tex_opts(data: &[u8], rg_as_flow: bool) -> Result<image::RgbaImage, 
     if mips < 1 {
         return Err("в текстуре нет мипмапов".into());
     }
-    // Берём первый (самый большой) мипмап первой картинки. В TEXB0004 мип устроен так же, как в TEXB0003.
     let w = r.i32()?.max(1) as u32;
     let h = r.i32()?.max(1) as u32;
     let (lz4, dec_size) = if ver >= 2 { (r.i32()? == 1, r.i32()? as usize) } else { (false, 0) };
@@ -157,7 +133,6 @@ pub fn read_tex_opts(data: &[u8], rg_as_flow: bool) -> Result<image::RgbaImage, 
     } else {
         decode_raw(format, w, h, &bytes, rg_as_flow)?
     };
-    // Текстура может быть дополнена до степени двойки — обрезаем до настоящего размера.
     let (cw, ch) = (img_w.min(full.width()), img_h.min(full.height()));
     if cw == full.width() && ch == full.height() {
         Ok(full)
@@ -273,9 +248,6 @@ fn bc3(b: &[u8], out: &mut [[u8; 4]; 16]) {
     }
 }
 
-// ---------------- Сцена ----------------
-
-/// Значение может быть обёрнуто: {"user": ..., "value": ...}.
 fn val(v: &Value) -> &Value {
     match v {
         Value::Object(m) if m.contains_key("value") => &m["value"],
@@ -301,7 +273,6 @@ fn vec2(v: Option<&Value>, def: [f64; 2]) -> [f64; 2] {
     [n.first().copied().unwrap_or(def[0]), n.get(1).copied().unwrap_or(def[1])]
 }
 
-/// Видимость слоя: true/false или привязка к свойству из project.json.
 fn visibility(v: Option<&Value>) -> Value {
     let Some(v) = v else { return json!(true) };
     match v {
@@ -322,7 +293,6 @@ fn visibility(v: Option<&Value>) -> Value {
     }
 }
 
-/// Источник файлов сцены: архив или распакованная папка.
 struct Files {
     pkg: HashMap<String, Vec<u8>>,
     dir: PathBuf,
@@ -355,7 +325,6 @@ impl Builder<'_> {
         *e = json!(e.as_u64().unwrap_or(0) + 1);
     }
 
-    /// Текстура по имени из материала → PNG в папке сцены. Возвращает (путь, ширина, высота).
     fn texture(&mut self, name: &str) -> Option<(String, u32, u32)> {
         self.texture_opts(name, false)
     }
@@ -402,7 +371,6 @@ impl Builder<'_> {
     fn image_layer(&mut self, o: &Value) -> Option<Value> {
         let model_path = o.get("image")?.as_str()?;
         let Some(model) = self.files.json(model_path) else {
-            // Встроенные служебные модели (слой-композиция и т.п.) — это эффекты на всю сцену.
             self.skip(if model_path.starts_with("models/util/") { "fullscreen_effects" } else { "images" });
             return None;
         };
@@ -410,7 +378,6 @@ impl Builder<'_> {
             self.skip("puppet");
         }
         if model.get("fullscreen").and_then(|f| f.as_bool()) == Some(true) || model.get("passthrough").and_then(|f| f.as_bool()) == Some(true) {
-            // Слой-эффект на весь экран (размытие, виньетка шейдером) — без шейдеров его не нарисовать.
             self.skip("fullscreen_effects");
             return None;
         }
@@ -461,8 +428,6 @@ impl Builder<'_> {
         }))
     }
 
-    /// Четыре самых частых встроенных эффекта переносятся своими шейдерами:
-    /// волны, рябь воды, течение и покачивание. Остальные пропускаются.
     fn effect(&mut self, e: &Value) -> Option<Value> {
         let file = e.get("file")?.as_str()?;
         let kind = ["waterwaves", "waterripple", "waterflow", "shake"].into_iter().find(|k| file == format!("effects/{k}/effect.json"))?;
@@ -475,7 +440,6 @@ impl Builder<'_> {
         let flow = kind == "shake" || kind == "waterflow";
         let mask = texs.get(1).cloned().flatten().and_then(|t| self.texture_opts(&t, flow)).map(|t| t.0);
         let extra = texs.get(2).cloned().flatten().and_then(|t| self.texture(&t)).map(|t| t.0);
-        // Без своей карты рябь и течение не работают.
         if (kind == "waterripple" && extra.is_none()) || (kind == "waterflow" && mask.is_none()) || (kind == "shake" && mask.is_none()) {
             return None;
         }
@@ -535,10 +499,6 @@ impl Builder<'_> {
     }
 }
 
-/// Сводит scene.json к описанию слоёв и пишет его в `out/scene.shellplus.json`.
-/// В WE слой может быть дочерним (поле `parent` — id другого объекта): тогда его положение, масштаб
-/// и поворот заданы относительно родителя. Пересчитываем всё в координаты сцены, иначе такие слои
-/// (часто голова, волосы, руки персонажа) уезжают за край или в угол.
 fn with_world_transforms(objects: Vec<Value>) -> Vec<Value> {
     use std::collections::HashMap;
     let by_id: HashMap<i64, Value> = objects.iter().filter_map(|o| Some((o.get("id")?.as_i64()?, o.clone()))).collect();
@@ -644,7 +604,6 @@ fn build_scene(files: &Files, out: &Path, properties: &Value) -> Result<(usize, 
     Ok((count, skipped))
 }
 
-/// Импортирует папку обоев Wallpaper Engine (или путь к её project.json).
 pub fn import(path: &str) -> Result<ImportResult, String> {
     let mut dir = PathBuf::from(path);
     if dir.is_file() {
@@ -738,26 +697,24 @@ mod tests {
         v
     }
 
-    /// Текстура TEXB0003: картинка 2×2 RGBA, по желанию сжатая LZ4, либо PNG внутри.
     fn make_tex(png: bool, lz4: bool) -> Vec<u8> {
         let mut t = nul("TEXV0005");
         t.extend(nul("TEXI0001"));
         for v in [0i32, 0, 4, 4, 2, 2, 0] {
-            t.extend(v.to_le_bytes()); // формат, флаги, размер текстуры, размер картинки, неизвестное
+            t.extend(v.to_le_bytes());
         }
         t.extend(nul("TEXB0003"));
-        t.extend(1i32.to_le_bytes()); // картинок
+        t.extend(1i32.to_le_bytes());
         let (fif, payload, w) = if png {
             let img = image::RgbaImage::from_pixel(2, 2, image::Rgba([10, 20, 30, 255]));
             let mut buf = std::io::Cursor::new(vec![]);
             img.write_to(&mut buf, image::ImageFormat::Png).unwrap();
             (13i32, buf.into_inner(), 2)
         } else {
-            // 4×4 сырые пиксели, из них настоящая картинка 2×2
             (-1i32, (0..16).flat_map(|i| [i as u8, 0, 0, 255]).collect::<Vec<u8>>(), 4)
         };
         t.extend(fif.to_le_bytes());
-        t.extend(1i32.to_le_bytes()); // мипмапов
+        t.extend(1i32.to_le_bytes());
         t.extend((w as i32).to_le_bytes());
         t.extend((w as i32).to_le_bytes());
         let body = if lz4 { lz4_flex::block::compress(&payload) } else { payload.clone() };
@@ -779,7 +736,6 @@ mod tests {
 
     #[test]
     fn dxt1_block() {
-        // Два цвета: белый и чёрный, все пиксели — индекс 0 (белый).
         let blk = [0xFF, 0xFF, 0x00, 0x00, 0, 0, 0, 0];
         let mut px = [[0u8; 4]; 16];
         bc1(&blk, &mut px, true);
@@ -821,7 +777,7 @@ mod tests {
         let (n, skipped) = build_scene(&files, &out, &json!({})).unwrap();
         assert_eq!(n, 2);
         assert_eq!(skipped["text"], 1);
-        assert_eq!(skipped["effects"], 1); // shake без маски
+        assert_eq!(skipped["effects"], 1);
         let desc: Value = serde_json::from_slice(&std::fs::read(out.join("scene.shellplus.json")).unwrap()).unwrap();
         assert_eq!(desc["layers"][0]["visible"]["prop"], "background");
         assert_eq!(desc["layers"][0]["visible"]["eq"], "0");

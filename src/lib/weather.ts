@@ -1,4 +1,3 @@
-// Коды погоды WMO (Open-Meteo) → иконка и подпись.
 export function weatherInfo(code: number, isDay = true): { icon: string; label: string } {
   if (code === 0) return { icon: isDay ? "Sun" : "Moon", label: "Ясно" };
   if (code === 1) return { icon: isDay ? "CloudSun" : "Moon", label: "Почти ясно" };

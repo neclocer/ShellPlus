@@ -1,4 +1,3 @@
-// Раздел «Моды»: свои JavaScript-моды ShellPlus и связка с Windhawk.
 import { useEffect, useState } from "react";
 import { L } from "../../components/Icon";
 import { SettingRow, Toggle, toast } from "../../components/ui";
@@ -25,8 +24,6 @@ export function ModsSettings() {
     </div>
   );
 }
-
-// ---- Свои моды ShellPlus ----
 
 function OwnMods() {
   const [list, setList] = useState<ModInfo[]>([]);
@@ -192,8 +189,6 @@ function ModEditor({ id, initial, onClose }: { id: string; initial: string; onCl
     </div>
   );
 }
-
-// ---- Windhawk ----
 
 function WindhawkBlock() {
   const [st, setSt] = useState<WindhawkStatus | null>(null);

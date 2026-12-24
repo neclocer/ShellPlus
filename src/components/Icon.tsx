@@ -1,6 +1,5 @@
 import { ICONS } from "../lib/iconset";
 
-/** Иконка: "lucide:Имя", data:URL картинки или эмодзи. */
 export function Icon({ icon, size = 20, stroke = 1.8, className }: { icon?: string; size?: number; stroke?: number; className?: string }) {
   if (!icon) return null;
   if (icon.startsWith("data:") || icon.startsWith("http") || icon.startsWith("asset:")) {

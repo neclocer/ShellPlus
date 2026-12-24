@@ -36,7 +36,6 @@ export const useApp = create<AppStore>((set, get) => ({
 
 let started = false;
 
-/** Подписка окна на общие события ядра. Вызывается один раз на окно. */
 export async function startStore(opts: { media?: boolean; weather?: boolean; wheels?: boolean } = {}) {
   if (started) return;
   started = true;
@@ -58,7 +57,6 @@ export async function startStore(opts: { media?: boolean; weather?: boolean; whe
   }
 }
 
-/** Позиция трека «сейчас» с учётом того, что он играет. */
 export function livePosition(m: MediaState | null, now = Date.now()): number {
   if (!m) return 0;
   const p = m.playing ? m.position_ms + (now - m.updated_at) : m.position_ms;

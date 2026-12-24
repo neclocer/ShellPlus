@@ -1,5 +1,3 @@
-//! Глобальные хоткеи: колёса (свой хоткей у каждого, можно привязать к программе)
-//! и встроенные (буфер обмена, скриншот и т.п.).
 
 use crate::{wheels, windows_mgr, AppState};
 use std::collections::HashMap;
@@ -9,12 +7,10 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, S
 
 #[derive(Debug, Clone)]
 pub enum Binding {
-    /// Колёса с этим хоткеем: (id, программы, к которым привязано колесо).
     Wheel { hotkey: String, wheels: Vec<(String, Vec<String>)> },
     Builtin(String),
 }
 
-/// Хоткей в виде, понятном системе: "Alt+Q" → "alt+KeyQ".
 pub fn parse(hotkey: &str) -> Result<Shortcut, String> {
     let fixed: Vec<String> = hotkey
         .split('+')
@@ -31,8 +27,6 @@ pub fn parse(hotkey: &str) -> Result<Shortcut, String> {
     Shortcut::from_str(&fixed.join("+")).map_err(|e| format!("Хоткей «{hotkey}» не распознан: {e}"))
 }
 
-/// Последний набор зарегистрированных хоткеев: если он не поменялся (например, в редакторе
-/// поправили подпись сектора), заново ничего не регистрируем.
 static LAST_SIG: parking_lot::Mutex<String> = parking_lot::Mutex::new(String::new());
 
 pub fn register_all(app: &AppHandle) {
@@ -86,7 +80,6 @@ pub fn register_all(app: &AppHandle) {
     sig.sort();
     let sig = sig.join("|");
     if errors.is_empty() && *LAST_SIG.lock() == sig && !app.state::<AppState>().hotkeys.lock().is_empty() {
-        // Ничего не поменялось — обновляем только привязки колёс к программам.
         let ids: HashMap<u32, Binding> = bindings.into_iter().map(|(k, (_, b))| (k, b)).collect();
         *app.state::<AppState>().hotkeys.lock() = ids;
         return;
@@ -111,7 +104,6 @@ pub fn register_all(app: &AppHandle) {
     }
 }
 
-/// Выбирает колесо: сначала привязанное к активной программе, потом общее.
 fn pick_wheel(wheels: &[(String, Vec<String>)]) -> Option<String> {
     let exe = crate::system::foreground_exe_name();
     if let Some(exe) = &exe {

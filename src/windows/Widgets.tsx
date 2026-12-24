@@ -1,5 +1,3 @@
-// Виджеты на рабочем столе: под обычными окнами, над обоями; клики между плитками
-// уходят на рабочий стол. Режим правки — двигать по сетке и менять размер.
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { L } from "../components/Icon";
@@ -55,7 +53,6 @@ export default function Widgets() {
     };
   }, []);
 
-  // В режиме правки окно ловит мышь целиком, иначе — только плитки.
   const tileRefs = useMemo(() => items.map((b) => ({ get current() { return refs.current[b.id] ?? null; } })), [items]);
   useHitRects(tileRefs, 0, edit ? [[0, 0, window.innerWidth, window.innerHeight]] : []);
 
@@ -356,7 +353,6 @@ function MusicW() {
   );
 }
 
-// Точечная матрица 9×9: глаз, сердце, смайлик, планета; по два кадра для анимации.
 const GLYPHS: Record<string, string[][]> = {
   eye: [
     ["000000000", "001111100", "011000110", "110111011", "101111101", "110111011", "011000110", "001111100", "000000000"],

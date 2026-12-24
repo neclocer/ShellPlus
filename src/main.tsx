@@ -8,7 +8,6 @@ import { reducedMotion, useThemeSync } from "./lib/theme";
 import "./styles.css";
 import "./components/ui.css";
 
-// Каждое окно — своя страница, выбирается по метке окна. Тяжёлые экраны грузятся отдельно.
 const Island = lazy(() => import("./windows/island/Island"));
 const WheelWindow = lazy(() => import("./windows/WheelWindow"));
 const Lyrics = lazy(() => import("./windows/Lyrics"));
@@ -67,7 +66,6 @@ function Root() {
   useEffect(() => {
     document.body.dataset.window = label;
   }, [label]);
-  // Игровой режим: поверх полноэкранного приложения окна не анимируются и не перерисовываются зря.
   const game = useApp((s) => s.fullscreen.busy);
   useEffect(() => {
     document.body.classList.toggle("game-mode", game);

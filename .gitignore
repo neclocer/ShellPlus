@@ -16,3 +16,7 @@ src-tauri/gen/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Вспомогательные скрипты разработки
+strip_ts.mjs
+strip_rs.py

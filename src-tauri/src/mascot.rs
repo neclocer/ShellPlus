@@ -1,6 +1,3 @@
-//! Маскот: маленький персонаж поверх окон. Ядро ведёт «физику» (ходьба по панели задач
-//! и по верхним краям окон, падение, перетаскивание мышью, выглядывание из-за края),
-//! двигает окно и сообщает интерфейсу состояние, а интерфейс только рисует анимацию.
 
 use crate::{winutil, AppState};
 use parking_lot::Mutex;
@@ -10,7 +7,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
-/// Размер окна маскота в логических пикселях при масштабе 1.
 const BASE_W: f64 = 180.0;
 const BASE_H: f64 = 220.0;
 
@@ -31,7 +27,6 @@ pub enum Mood {
 
 #[derive(Default)]
 pub struct MascotCtl {
-    /// Команды из интерфейса: "drag_start", "drag_end", "jump", "sit".
     pub inbox: Mutex<Vec<String>>,
 }
 
@@ -39,9 +34,7 @@ pub struct MascotCtl {
 struct StateMsg {
     mood: Mood,
     dir: i8,
-    /// Стоит на окне, а не на панели задач.
     on_window: bool,
-    /// Для выглядывания: с какой стороны экрана.
     edge: i8,
 }
 
@@ -97,7 +90,6 @@ pub fn command(app: &AppHandle, cmd: String) {
     ctl(app).inbox.lock().push(cmd);
 }
 
-/// Простой генератор случайных чисел, чтобы не тянуть отдельную библиотеку.
 struct Rng(u64);
 impl Rng {
     fn new() -> Self {
@@ -115,15 +107,12 @@ impl Rng {
     }
 }
 
-/// Пол под ногами: верхний край ближайшего окна под точкой или низ рабочей области.
-/// Возвращает (y пола, hwnd окна или 0, левый и правый край опоры).
 fn floor_at(cx: f64, feet: f64, work: (f64, f64, f64, f64), climb: bool) -> (f64, isize, f64, f64) {
     let (wl, wt, wr, wb) = work;
     if climb {
         let mut best: Option<(f64, isize, f64, f64)> = None;
         for (h, r) in winutil::window_rects() {
             let (l, t, rr) = (r.left as f64, r.top as f64, r.right as f64);
-            // Развёрнутые и слишком высокие окна пропускаем: на них стоять неинтересно.
             if t <= wt + 30.0 || t >= wb - 40.0 || rr - l < 160.0 {
                 continue;
             }
@@ -154,14 +143,14 @@ fn start(app: &AppHandle) {
 
 fn run(app: &AppHandle) {
     let mut rng = Rng::new();
-    let mut x = f64::NAN; // центр по горизонтали, физические пиксели
-    let mut feet = f64::NAN; // низ персонажа
+    let mut x = f64::NAN;
+    let mut feet = f64::NAN;
     let mut vx = 0.0f64;
     let mut vy = 0.0f64;
     let mut dir: i8 = 1;
     let mut mood = Mood::Fall;
     let mut until = Instant::now();
-    let mut stand: (isize, f64) = (0, 0.0); // окно, на котором стоим, и его верх
+    let mut stand: (isize, f64) = (0, 0.0);
     let mut edge: i8 = 0;
     let mut grab = (0.0f64, 0.0f64);
     let mut drag_hist: Vec<(Instant, f64, f64)> = vec![];
@@ -178,7 +167,6 @@ fn run(app: &AppHandle) {
         let dt = (now - last).as_secs_f64().min(0.1);
         last = now;
 
-        // В играх и полноэкранном видео маскот прячется.
         let busy = app.state::<AppState>().fullscreen.lock().busy;
         if busy != hidden_fs {
             hidden_fs = busy;
@@ -206,7 +194,6 @@ fn run(app: &AppHandle) {
             feet = work.1 + 40.0;
         }
 
-        // Команды из интерфейса.
         let cmds: Vec<String> = std::mem::take(&mut *ctl(app).inbox.lock());
         for c in cmds {
             match c.as_str() {
@@ -218,7 +205,6 @@ fn run(app: &AppHandle) {
                     mood = Mood::Drag;
                 }
                 "drag_end" if mood == Mood::Drag => {
-                    // Бросок: скорость по последним точкам.
                     if let (Some(a), Some(b)) = (drag_hist.first(), drag_hist.last()) {
                         let t = (b.0 - a.0).as_secs_f64().max(0.016);
                         vx = ((b.1 - a.1) / t).clamp(-2500.0, 2500.0);
@@ -278,7 +264,6 @@ fn run(app: &AppHandle) {
                 }
             }
             _ => {
-                // Стоим: держимся за окно, на котором стоим, или падаем, если его убрали.
                 if stand.0 != 0 {
                     let rects = winutil::window_rects();
                     match rects.iter().find(|(h, _)| *h == stand.0) {
@@ -307,7 +292,6 @@ fn run(app: &AppHandle) {
                             (0.0, 0, work.0, work.2)
                         };
                         if mood == Mood::Peek {
-                            // Дошёл до края экрана: прячется наполовину и выглядывает.
                             let target = if edge < 0 { work.0 } else { work.2 };
                             if (dir < 0 && x <= target) || (dir > 0 && x >= target) {
                                 x = target;
@@ -317,7 +301,6 @@ fn run(app: &AppHandle) {
                             }
                         } else if x < l + ww * 0.25 || x > r - ww * 0.25 {
                             if stand.0 != 0 && rng.next() < 0.5 {
-                                // Спрыгивает с окна.
                                 mood = Mood::Fall;
                                 vx = dir as f64 * speed;
                                 vy = -300.0 * sf;
@@ -346,7 +329,6 @@ fn run(app: &AppHandle) {
                         } else {
                             (Mood::Idle, rng.range(2.0, 6.0))
                         };
-                        // Если стоял у края, сначала возвращается в экран.
                         if (x <= work.0 + 1.0 || x >= work.2 - 1.0) && m != Mood::Walk {
                             dir = if x <= work.0 + 1.0 { 1 } else { -1 };
                             mood = Mood::Walk;

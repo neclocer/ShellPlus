@@ -14,7 +14,6 @@ export interface SectionDef {
   soon?: boolean;
 }
 
-// Разделы настроек. Модули следующих этапов добавляют свои разделы сюда.
 export const SECTIONS: SectionDef[] = [
   { id: "welcome", title: "Начало", icon: "Sparkles", render: () => <Welcome /> },
   { id: "appearance", title: "Вид и темы", icon: "Palette", render: () => <Appearance /> },

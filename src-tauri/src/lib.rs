@@ -1,5 +1,3 @@
-//! ShellPlus — лёгкая надстройка над Windows: остров, круговое меню, музыка и не только.
-//! Один процесс на Rust живёт в трее и делает всё системное; окна интерфейса только рисуют.
 
 pub mod actions;
 pub mod commands;
@@ -38,25 +36,21 @@ use tauri::{AppHandle, Emitter, Manager};
 pub struct AppState {
     pub config: RwLock<config::Config>,
     pub wheels: RwLock<Vec<Value>>,
-    /// Что мы сами последний раз записали в файл колеса (чтобы не реагировать на свои записи).
     pub wheel_written: Mutex<HashMap<String, String>>,
     pub hotkeys: Mutex<HashMap<u32, hotkeys::Binding>>,
     pub media: media::MediaHandle,
     pub hit: Mutex<HashMap<String, windows_mgr::HitEntry>>,
     pub prev_foreground: AtomicIsize,
     pub wheel_open: AtomicBool,
-    /// Остров раскрыт (тогда он не уступает место).
     pub island_open: Mutex<bool>,
     pub island_user_hidden: AtomicBool,
     pub fullscreen: Mutex<system::FullscreenState>,
     pub weather: Mutex<Option<net::Weather>>,
     pub weather_kick: Arc<tokio::sync::Notify>,
-    /// Раздел или колесо, которое нужно открыть в только что созданном окне.
     pub pending_section: Mutex<Option<String>>,
     pub ext: ext::Ext,
 }
 
-/// Состояние модулей следующих этапов (SSH, буфер, скриншоты…).
 pub mod ext {
     #[derive(Default)]
     pub struct Ext {
@@ -76,7 +70,6 @@ fn init_logging() -> Option<tracing_appender::non_blocking::WorkerGuard> {
     Some(guard)
 }
 
-/// Возвращает Windows как было (панель задач и т.п.) перед выходом.
 pub fn shutdown(app: &AppHandle) {
     desktop::shutdown(app);
 }
@@ -84,11 +77,9 @@ pub fn shutdown(app: &AppHandle) {
 pub fn run() {
     let _log_guard = init_logging();
     tracing::info!("ShellPlus {} запускается", env!("CARGO_PKG_VERSION"));
-    // Падение одного фонового потока пишется в лог и не роняет всё приложение.
     std::panic::set_hook(Box::new(|info| {
         let thread = std::thread::current().name().unwrap_or("?").to_string();
         tracing::error!("сбой в потоке {thread}: {info}");
-        // Сбой в главном потоке закроет программу: панель задач возвращаем сразу.
         if thread == "main" {
             desktop::restore_taskbar_after_crash();
         }
@@ -96,8 +87,6 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            // Второй запуск — открываем настройки первого и показываем остров.
-            // Окна создаём не из обработчика сообщения, а отдельной задачей: иначе на Windows бывает взаимная блокировка.
             tracing::info!("второй запуск программы: показываю остров и настройки");
             windows_mgr::later(app, |a| {
                 a.state::<AppState>().island_user_hidden.store(false, std::sync::atomic::Ordering::SeqCst);
@@ -114,7 +103,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let handle = app.handle().clone();
-            // Сюда доходит только первый экземпляр (второй запуск закрывается раньше).
             desktop::restore_taskbar_after_crash();
             let (cfg, errors) = config::Config::load();
             wheels::ensure_default();
@@ -159,7 +147,6 @@ pub fn run() {
             update::check_on_start(&handle);
             start_main_watchdog(handle.clone());
             tracing::info!("запуск завершён: остров, колесо и трей готовы");
-            // Первый запуск — показать настройки, чтобы было понятно, что программа работает.
             let first_run = !config::config_dir().join("general.toml").exists();
             if first_run {
                 let g = handle.state::<AppState>().config.read().section("general");
@@ -278,7 +265,6 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("не удалось запустить ShellPlus")
         .run(|app, event| match event {
-            // Программа живёт в трее: закрытие последнего окна её не завершает.
             tauri::RunEvent::ExitRequested { api, code, .. } => {
                 tracing::info!("запрос на выход, код {code:?}");
                 if code.is_none() {
@@ -301,8 +287,6 @@ pub fn run() {
         });
 }
 
-/// Раз в 5 секунд проверяет, что главный поток (цикл событий окон) отвечает.
-/// Если он завис, в логе будет видно, с какого момента, — это главная улика для зависаний.
 fn start_main_watchdog(app: AppHandle) {
     std::thread::Builder::new()
         .name("watchdog".into())
@@ -332,7 +316,6 @@ fn start_main_watchdog(app: AppHandle) {
                             tracing::error!("главный поток не отвечает больше 5 секунд (зависание окон)");
                             stuck_logged = true;
                         }
-                        // Ждём, пока ответит, чтобы записать, когда отвис.
                         let _ = rx.recv();
                     }
                 }
@@ -341,7 +324,6 @@ fn start_main_watchdog(app: AppHandle) {
         .expect("watchdog thread");
 }
 
-/// Следит за папкой настроек: правка файла вручную подхватывается на лету.
 fn start_config_watch(app: AppHandle) {
     use notify::{RecursiveMode, Watcher};
     std::thread::Builder::new()
@@ -354,7 +336,6 @@ fn start_config_watch(app: AppHandle) {
             }
             loop {
                 let Ok(first) = rx.recv() else { return };
-                // Собираем пачку событий за 300 мс.
                 let mut paths: Vec<std::path::PathBuf> = vec![];
                 let mut push = |ev: notify::Result<notify::Event>| {
                     if let Ok(ev) = ev {

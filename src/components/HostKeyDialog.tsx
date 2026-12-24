@@ -2,7 +2,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useHostKey } from "../lib/servers";
 import { L } from "./Icon";
 
-/** Диалог первого подключения: показать отпечаток ключа сервера и спросить, доверять ли. */
 export function HostKeyDialog() {
   const ask = useHostKey((s) => s.ask);
   return (

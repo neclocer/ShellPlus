@@ -1,4 +1,3 @@
-// Скриншот: затемнение, выделение области или окна, редактор пометок поверх снимка.
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { L } from "../components/Icon";
@@ -53,7 +52,6 @@ function drawArrow(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, w: number) {
   ctx.fill();
 }
 
-/** Рисует пометки поверх картинки. `img` нужен для размытия (пикселизация участка). */
 function drawShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], img: HTMLImageElement, lw: number) {
   for (const s of shapes) {
     ctx.save();
@@ -165,12 +163,10 @@ export default function Shot() {
     invoke("shot_cancel");
   };
 
-  // Масштаб: снимок в физических пикселях, окно — в CSS-пикселях.
   const k = meta ? meta.width / window.innerWidth : 1;
   const lw = Math.max(3, Math.round(3 * k));
   const toImg = (e: React.PointerEvent | React.MouseEvent): Pt => ({ x: e.clientX * k, y: e.clientY * k });
 
-  // Отрисовка
   useEffect(() => {
     const c = canvas.current;
     if (!c || !img || !meta) return;
@@ -187,7 +183,6 @@ export default function Shot() {
       drawShapes(ctx, all, img, lw);
       ctx.restore();
     }
-    // Затемнение вне выделения
     ctx.save();
     ctx.fillStyle = "rgba(0,0,0,0.45)";
     ctx.beginPath();
@@ -251,7 +246,6 @@ export default function Shot() {
       const r = norm(dragStart, p);
       setDragStart(null);
       if (r.w < 6 || r.h < 6) {
-        // Клик без протягивания — снимок окна под курсором (или всего экрана).
         setSel(hoverWin ?? { x: 0, y: 0, w: meta!.width, h: meta!.height });
       } else setSel(r);
       setHoverWin(null);
@@ -301,7 +295,6 @@ export default function Shot() {
 
   if (!meta || !img) return null;
   const canUpload = !!shotCfg?.upload_server && !!shotCfg?.upload_dir;
-  // Панель инструментов — под выделением (или над, если не помещается).
   const bar = sel && phase === "edit" ? { left: Math.min(Math.max(8, sel.x / k), window.innerWidth - 640), top: (sel.y + sel.h) / k + 64 > window.innerHeight ? Math.max(8, sel.y / k - 56) : (sel.y + sel.h) / k + 10 } : null;
 
   return (

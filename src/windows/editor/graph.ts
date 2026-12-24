@@ -1,4 +1,3 @@
-// Операции над деревом колеса для редактора-паутины.
 import type { Action, ActionType, Wheel, WheelItem } from "../../lib/types";
 import { uid } from "../../lib/util";
 import { ring1Angles } from "../../components/RadialWheel";
@@ -8,7 +7,6 @@ export const MAX_PER_RING = 12;
 
 export interface Located {
   item: WheelItem;
-  /** null — узел на верхнем уровне колеса, "loose" — не привязан */
   parent: WheelItem | null | "loose";
   index: number;
   depth: number;
@@ -37,7 +35,6 @@ export function clone<T>(v: T): T {
   return structuredClone(v);
 }
 
-/** Убирает узел (вместе с поддеревом) отовсюду и возвращает его. */
 export function detach(w: Wheel, id: string): WheelItem | null {
   let found: WheelItem | null = null;
   const rm = (list: WheelItem[]): WheelItem[] =>
@@ -74,7 +71,6 @@ export function canConnect(w: Wheel, source: string, target: string): boolean {
   return !!find(w, target);
 }
 
-/** Угол точки относительно центра: 0 — вверх, по часовой. */
 export function angleOf(cx: number, cy: number, x: number, y: number) {
   let a = (Math.atan2(x - cx, -(y - cy)) * 180) / Math.PI;
   if (a < 0) a += 360;
@@ -93,7 +89,6 @@ export function hubCenter(w: Wheel) {
   return center(w, HUB_SIZE);
 }
 
-/** Порядок секторов по кругу = порядок узлов по углу вокруг родителя. */
 export function sortByAngle(w: Wheel) {
   const sortList = (list: WheelItem[], c: { x: number; y: number }) => {
     list.sort((a, b) => {
@@ -107,7 +102,6 @@ export function sortByAngle(w: Wheel) {
   });
 }
 
-/** Раскладывает узлы без позиций по кругу вокруг родителя. */
 export function layoutMissing(w: Wheel) {
   if (!w.ui) w.ui = { x: -HUB_SIZE / 2, y: -HUB_SIZE / 2 };
   const hc = hubCenter(w);
@@ -188,7 +182,6 @@ export function newItem(type: ActionType | "none", pos?: { x: number; y: number 
   };
 }
 
-/** Проверка колеса: что стоит поправить. */
 export function problems(w: Wheel): Map<string, string> {
   const res = new Map<string, string>();
   if (w.items.length > MAX_PER_RING) res.set(HUB, `Больше ${MAX_PER_RING} секторов на кольце`);

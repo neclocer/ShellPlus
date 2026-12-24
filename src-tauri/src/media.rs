@@ -1,5 +1,3 @@
-//! Музыка через системный медиасеанс Windows (SMTC): видит Яндекс Музыку, Spotify,
-//! браузер, AIMP и всё, что показывает трек в регуляторе громкости Windows.
 
 use serde::Serialize;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -13,14 +11,10 @@ pub struct MediaState {
     pub artist: String,
     pub album: String,
     pub playing: bool,
-    /// Позиция на момент `updated_at` (мс). Интерфейс сам досчитывает её, пока трек играет.
     pub position_ms: i64,
     pub duration_ms: i64,
-    /// Unix-время замера позиции, мс.
     pub updated_at: i64,
-    /// Обложка как data:URL, если есть.
     pub cover: Option<String>,
-    /// Ключ трека для кэша и сравнения.
     pub track_key: String,
 }
 
@@ -71,7 +65,6 @@ pub fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-/// Существенно ли изменилось состояние (чтобы не дёргать окна каждую секунду).
 fn differs(a: &MediaState, b: &MediaState) -> bool {
     if a.available != b.available
         || a.track_key != b.track_key
@@ -81,7 +74,6 @@ fn differs(a: &MediaState, b: &MediaState) -> bool {
     {
         return true;
     }
-    // Позиция: сравниваем с тем, что досчитал бы интерфейс.
     let predicted = if a.playing { a.position_ms + (b.updated_at - a.updated_at) } else { a.position_ms };
     (predicted - b.position_ms).abs() > 1500
 }
@@ -114,7 +106,6 @@ fn worker(app: AppHandle, rx: Receiver<MediaCmd>, shared: std::sync::Arc<parking
         match rx.recv_timeout(Duration::from_millis(wait)) {
             Ok(cmd) => {
                 if let Err(e) = win::control(&manager, cmd) {
-                    // Код 0 значит «сейчас ничего не играет» (нет активного сеанса), это не ошибка.
                     if e.code().is_ok() {
                         tracing::debug!("управление музыкой: нет активного плеера");
                     } else {
@@ -138,18 +129,15 @@ fn worker(app: AppHandle, rx: Receiver<MediaCmd>, shared: std::sync::Arc<parking
             let _ = app.emit("media://state", &cur);
             last = cur;
         } else {
-            // Тихо обновляем позицию в общем состоянии.
             *shared.lock() = cur;
         }
     }
 }
 
-/// Похоже ли это на песню, а не на голосовое или уведомление из мессенджера.
 pub fn looks_like_track(app: &str, title: &str, duration_ms: i64) -> bool {
     let a = app.to_lowercase();
     let messenger = ["telegram", "whatsapp", "discord", "viber", "skype", "teams", "vk messenger", "signal"].iter().any(|m| a.contains(m));
     let t = title.to_lowercase();
-    // «сегодня в 18:14», «вчера в 9:03», «today at 6:14 pm»
     let timestamp_title = ["сегодня в ", "вчера в ", "today at ", "yesterday at "].iter().any(|p| t.contains(p));
     if title.trim().is_empty() || timestamp_title && duration_ms < 1000 {
         return false;
@@ -157,7 +145,6 @@ pub fn looks_like_track(app: &str, title: &str, duration_ms: i64) -> bool {
     if duration_ms >= 1000 {
         return !(messenger && timestamp_title);
     }
-    // Длительность неизвестна: верим только плеерам, мессенджерам — нет.
     !messenger
         && ["spotify", "music", "yandex", "deezer", "soundcloud", "tidal", "aimp", "foobar", "winamp", "vlc", "itunes", "chrome", "msedge", "firefox", "opera", "browser"]
             .iter()
@@ -177,8 +164,6 @@ mod win {
 
     const EPOCH_DIFF_100NS: i64 = 116_444_736_000_000_000;
 
-    /// Сеанс, который показываем: текущий, если это настоящий трек, иначе первый трек среди остальных.
-    /// Голосовые и уведомления из мессенджеров (длительность 0) песнями не считаются.
     fn pick(m: &Manager) -> windows::core::Result<Session> {
         let mut cands = vec![];
         if let Ok(s) = m.GetCurrentSession() {
@@ -230,7 +215,6 @@ mod win {
         let start = tl.StartTime().map(|t| t.Duration / 10_000).unwrap_or(0);
         let updated = tl.LastUpdatedTime()?.UniversalTime;
         let updated_ms = if updated > EPOCH_DIFF_100NS { (updated - EPOCH_DIFF_100NS) / 10_000 } else { now_ms() };
-        // Некоторые плееры не обновляют время замера: не даём позиции «убегать».
         let updated_ms = if now_ms() - updated_ms > 6 * 3600 * 1000 { now_ms() } else { updated_ms };
         Ok(MediaState {
             available: !title.is_empty(),
@@ -290,7 +274,6 @@ mod win {
 
 #[cfg(not(windows))]
 fn worker(_app: AppHandle, rx: Receiver<MediaCmd>, _shared: std::sync::Arc<parking_lot::Mutex<MediaState>>) {
-    // На других ОС медиасеанса нет: просто принимаем команды, чтобы канал не закрылся.
     while rx.recv().is_ok() {}
 }
 

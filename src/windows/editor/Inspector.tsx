@@ -1,4 +1,3 @@
-// Панель свойств узла: иконка, подпись, цвет, тип действия и его параметры.
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";

@@ -1,20 +1,3 @@
-//! Модификации ShellPlus: пользовательские JavaScript-модули, которые меняют только
-//! поверхности самой оболочки (остров, док, виджеты, обои). В чужие процессы Windows
-//! они не лезут: мод работает в окне ShellPlus, через ограниченный набор возможностей.
-//!
-//! Один мод — один файл `<id>.js` в папке `mods`, с шапкой в комментарии:
-//! ```text
-//! // ==ShellPlusMod==
-//! // @id          clock-seconds
-//! // @name        Секунды на часах
-//! // @description Показывает секунды в виджете часов
-//! // @version     1.0.0
-//! // @author      Никита
-//! // @target      widgets
-//! // @permissions clipboard, net
-//! // ==/ShellPlusMod==
-//! ```
-//! Включённые моды и их настройки хранятся в секции конфига `mods`.
 
 use crate::config::{config_dir, write_atomic};
 use serde::Serialize;
@@ -22,9 +5,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 
-/// Поверхности, которые мод может менять.
 pub const TARGETS: &[&str] = &["island", "dock", "widgets", "wallpaper"];
-/// Возможности, которые мод может попросить (всё остальное ему недоступно).
 pub const PERMISSIONS: &[&str] = &["music", "weather", "clipboard", "net"];
 
 pub fn mods_dir() -> PathBuf {
@@ -42,7 +23,6 @@ pub struct ModInfo {
     pub permissions: Vec<String>,
     pub enabled: bool,
     pub valid: bool,
-    /// Что не так с шапкой, если мод не прошёл проверку.
     pub problem: String,
 }
 
@@ -56,7 +36,6 @@ fn sanitize_id(id: &str) -> String {
     if s.is_empty() { "mod".into() } else { s.to_lowercase() }
 }
 
-/// Читает шапку мода из его исходника. Возвращает поля и список проблем.
 pub fn parse_header(source: &str) -> (std::collections::HashMap<String, String>, String) {
     use std::collections::HashMap;
     let mut fields = HashMap::new();
@@ -134,7 +113,6 @@ fn read_source(id: &str) -> Option<String> {
     fs::read_to_string(mods_dir().join(format!("{}.js", sanitize_id(id)))).ok()
 }
 
-/// Все моды из папки.
 pub fn list(app: &tauri::AppHandle) -> Vec<ModInfo> {
     let en = enabled_set(app);
     let mut out = vec![];
@@ -154,7 +132,6 @@ pub fn list(app: &tauri::AppHandle) -> Vec<ModInfo> {
     out
 }
 
-/// Исходники включённых и исправных модов для одной поверхности, в порядке имени.
 pub fn for_target(app: &tauri::AppHandle, target: &str) -> Vec<Value> {
     let en = enabled_set(app);
     let mut items = vec![];
@@ -176,7 +153,6 @@ pub fn for_target(app: &tauri::AppHandle, target: &str) -> Vec<Value> {
     items
 }
 
-/// Шаблон нового мода для выбранной поверхности.
 pub fn template(target: &str) -> String {
     let t = if TARGETS.contains(&target) { target } else { "island" };
     let id = format!("my-{t}-mod");
@@ -213,8 +189,6 @@ pub fn template(target: &str) -> String {
     )
 }
 
-// --- Команды ---
-
 type R<T> = Result<T, String>;
 
 #[tauri::command]
@@ -239,7 +213,6 @@ pub async fn mods_template(target: String) -> String {
     template(&target)
 }
 
-/// Сохранить мод. id берётся из шапки (@id); если файл переименовался, старый удаляется.
 #[tauri::command]
 pub async fn mods_save(app: tauri::AppHandle, id: String, source: String) -> R<ModInfo> {
     let (f, _) = parse_header(&source);
@@ -250,7 +223,6 @@ pub async fn mods_save(app: tauri::AppHandle, id: String, source: String) -> R<M
     let old = sanitize_id(&id);
     if !old.is_empty() && old != new_id {
         let _ = fs::remove_file(dir.join(format!("{old}.js")));
-        // перенести «включено» и настройки на новый id
         rename_in_config(&app, &old, &new_id);
     }
     let info = info_from_source(&new_id, &source, enabled_set(&app).iter().any(|x| *x == new_id));
@@ -265,7 +237,6 @@ pub async fn mods_create(target: String) -> R<ModInfo> {
     let mut id = sanitize_id(f.get("id").map(|s| s.as_str()).unwrap_or("my-mod"));
     let dir = mods_dir();
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    // не затираем уже существующий мод
     let mut n = 1;
     while dir.join(format!("{id}.js")).exists() {
         n += 1;
@@ -298,7 +269,6 @@ pub async fn mods_set_enabled(app: tauri::AppHandle, id: String, on: bool) -> R<
     Ok(())
 }
 
-/// Сохранить настройки мода (объект), которые он сам читает из shellplus.settings.
 #[tauri::command]
 pub async fn mods_set_settings(app: tauri::AppHandle, id: String, settings: Value) -> R<()> {
     let id = sanitize_id(&id);
@@ -321,8 +291,6 @@ pub async fn mods_open_dir(app: tauri::AppHandle) -> R<()> {
     let _ = app;
     crate::system::imp::shell_execute(&dir.display().to_string(), "", "open", "", true)
 }
-
-// --- вспомогательное ---
 
 fn section(app: &tauri::AppHandle) -> serde_json::Map<String, Value> {
     use tauri::Manager;
@@ -360,13 +328,10 @@ fn rename_in_config(app: &tauri::AppHandle, old: &str, new_id: &str) {
 
 fn notify_target(app: &tauri::AppHandle, target: &str) {
     use tauri::Emitter;
-    // Перезагрузить моды в нужном окне; слушает ModHost в интерфейсе.
     let _ = app.emit_to(target, "mods://changed", target);
-    // wallpaper и island могут иметь отдельные окна — шлём и широко.
     let _ = app.emit("mods://changed", target);
 }
 
-/// Настройки одного мода из секции конфига.
 trait StateSettings {
     fn state_settings(&self, id: &str) -> Value;
 }

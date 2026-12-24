@@ -16,7 +16,6 @@ export function clock(d = new Date()): string {
   return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 }
 
-/** Текущее время, обновляется раз в `every` мс (по умолчанию — к началу минуты). */
 export function useNow(every = 0): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -33,7 +32,6 @@ export function useNow(every = 0): Date {
   return now;
 }
 
-/** Перерисовка каждый кадр (или с ограничением fps), пока `active`. */
 export function useFrame(active: boolean, fps = 30): number {
   const [t, setT] = useState(0);
   useEffect(() => {
@@ -67,7 +65,6 @@ export function clamp(v: number, a: number, b: number) {
   return Math.min(b, Math.max(a, v));
 }
 
-/** Хоткей из события клавиатуры: "Ctrl+Shift+K". Пусто, если нажат только модификатор. */
 export function comboFromEvent(e: KeyboardEvent | React.KeyboardEvent): string {
   const mods: string[] = [];
   if (e.ctrlKey) mods.push("Ctrl");
@@ -93,7 +90,6 @@ export function comboFromEvent(e: KeyboardEvent | React.KeyboardEvent): string {
   return [...mods, key].join("+");
 }
 
-/** Средний «живой» цвет картинки (для акцента из обложки). */
 export async function dominantColor(src: string): Promise<string | null> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -105,7 +101,6 @@ export async function dominantColor(src: string): Promise<string | null> {
         ctx.drawImage(img, 0, 0, 24, 24);
         const d = ctx.getImageData(0, 0, 24, 24).data;
         let best = { score: -1, r: 124, g: 92, b: 255 };
-        // Берём самый насыщенный и не слишком тёмный пиксель среди усреднённых блоков 4×4.
         for (let by = 0; by < 6; by++)
           for (let bx = 0; bx < 6; bx++) {
             let r = 0, g = 0, b = 0;

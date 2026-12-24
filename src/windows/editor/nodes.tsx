@@ -48,14 +48,12 @@ export const HubNodeView = memo(function HubNodeView({ data, selected }: NodePro
   );
 });
 
-/** Нить: мягкая кривая от центра к центру со светящимся следом и бегущим огоньком. */
 export const ThreadEdgeView = memo(function ThreadEdgeView(p: EdgeProps<ThreadEdge>) {
   const s = useInternalNode(p.source);
   const t = useInternalNode(p.target);
   if (!s || !t) return null;
   const sw = s.measured.width ?? 76, sh = s.measured.height ?? 76;
   const tw = t.measured.width ?? 76, th = t.measured.height ?? 76;
-  // Центр круга узла: круг сверху, подпись под ним.
   const sr = s.type === "hub" ? sw / 2 : 38;
   const tr = 38;
   const sx = s.internals.positionAbsolute.x + sw / 2;
@@ -67,7 +65,6 @@ export const ThreadEdgeView = memo(function ThreadEdgeView(p: EdgeProps<ThreadEd
   const ux = dx / len, uy = dy / len;
   const x0 = sx + ux * (sr + 2), y0 = sy + uy * (sr + 2);
   const x1 = tx - ux * (tr + 4), y1 = ty - uy * (tr + 4);
-  // Лёгкий изгиб перпендикулярно нити.
   const bend = Math.min(40, len * 0.12);
   const mx = (x0 + x1) / 2 - uy * bend, my = (y0 + y1) / 2 + ux * bend;
   const path = `M ${x0} ${y0} Q ${mx} ${my} ${x1} ${y1}`;

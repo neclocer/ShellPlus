@@ -1,4 +1,3 @@
-// Общие типы интерфейса. Совпадают с тем, что отдаёт ядро на Rust.
 
 export type Action =
   | { type: "none" }
@@ -23,12 +22,10 @@ export interface ChainStep {
 export interface WheelItem {
   id: string;
   label: string;
-  /** "lucide:Имя", data:URL картинки или эмодзи */
   icon: string;
   color?: string;
   action: Action;
   children?: WheelItem[];
-  /** Позиция узла в редакторе-паутине */
   ui?: { x: number; y: number };
 }
 
@@ -37,11 +34,9 @@ export interface Wheel {
   id: string;
   name: string;
   hotkey: string;
-  /** exe-файлы программ, для которых это колесо (пусто — везде) */
   apps: string[];
   color?: string;
   items: WheelItem[];
-  /** Узлы на полотне редактора, ещё не привязанные нитью */
   loose?: WheelItem[];
   ui?: { x: number; y: number };
   order?: number;
@@ -121,7 +116,6 @@ export interface ServerEntry {
   user: string;
   auth: "password" | "key" | "agent";
   key_path?: string;
-  /** запись в Диспетчере учётных данных Windows */
   secret_ref?: string;
   color?: string;
 }
@@ -227,7 +221,6 @@ export interface Config {
     kind: "video" | "image" | "shader" | "html" | "scene";
     path: string;
     shader: string;
-    /** Импорт из Wallpaper Engine: название, свойства из project.json, выбранные значения, что пропущено. */
     we?: { title: string; properties: Record<string, WeProp>; values: Record<string, unknown>; skipped: Record<string, number>; layers: number } | null;
     fps: number;
     pause_fullscreen: boolean;

@@ -1,4 +1,3 @@
-//! Скриншоты (с редактором пометок и загрузкой на свой сервер) и история буфера обмена.
 
 use crate::config::data_dir;
 use crate::AppState;
@@ -12,8 +11,6 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 
 type R<T> = Result<T, String>;
 
-// =============== Скриншоты ===============
-
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct ShotMeta {
     pub path: String,
@@ -23,7 +20,6 @@ pub struct ShotMeta {
     pub width: u32,
     pub height: u32,
     pub scale: f64,
-    /// Окна для «снимка окна»: [x, y, w, h] в пикселях снимка.
     pub windows: Vec<[i32; 4]>,
     pub stamp: i64,
 }
@@ -32,7 +28,6 @@ pub struct ShotMeta {
 pub struct ToolsState {
     pub shot: parking_lot::Mutex<Option<ShotMeta>>,
     pub clip: parking_lot::Mutex<Vec<ClipItem>>,
-    /// Номер буфера после нашей собственной записи — её не сохраняем в историю.
     pub clip_own_seq: AtomicU32,
 }
 
@@ -40,7 +35,6 @@ pub async fn start_screenshot(app: &AppHandle, mode: &str) -> R<()> {
     let cur = app.cursor_position().map_err(|e| e.to_string())?;
     let (cx, cy) = (cur.x as i32, cur.y as i32);
     let mode = mode.to_string();
-    // Сначала снимок (до того как появится наше окно), потом окно редактора.
     let meta = tauri::async_runtime::spawn_blocking(move || -> R<ShotMeta> {
         let mon = xcap::Monitor::from_point(cx, cy).map_err(|e| format!("Монитор не найден: {e}"))?;
         let img = mon.capture_image().map_err(|e| format!("Снимок экрана не получился: {e}"))?;
@@ -104,7 +98,6 @@ pub async fn shot_meta(app_h: tauri::AppHandle) -> Option<ShotMeta> {
     state.ext.tools.shot.lock().clone()
 }
 
-/// Сам снимок байтами (без asset-протокола, чтобы холст не считался «чужим»).
 #[tauri::command]
 pub async fn shot_image(app_h: tauri::AppHandle) -> R<tauri::ipc::Response> {
     let state = tauri::Manager::state::<AppState>(&app_h);
@@ -113,7 +106,6 @@ pub async fn shot_image(app_h: tauri::AppHandle) -> R<tauri::ipc::Response> {
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-/// Картинка из истории буфера байтами.
 #[tauri::command]
 pub async fn clip_image_bytes(id: String, app_h: tauri::AppHandle) -> R<tauri::ipc::Response> {
     let state = tauri::Manager::state::<AppState>(&app_h);
@@ -154,7 +146,6 @@ fn shots_folder(app: &AppHandle) -> PathBuf {
     }
 }
 
-/// «Готово» в редакторе: копировать, сохранить или загрузить на сервер.
 #[tauri::command]
 pub async fn shot_finish(app: AppHandle, png_base64: String, action: String) -> R<String> {
     if let Some(w) = app.get_webview_window("shot") {
@@ -204,7 +195,6 @@ fn notify(app: &AppHandle, kind: &str, title: &str, body: &str) {
 }
 
 fn chrono_name() -> String {
-    // Локальное время без внешних зависимостей: ГГГГММДД-ЧЧММСС по UTC + миллисекунды.
     let ms = crate::media::now_ms();
     let secs = ms / 1000;
     let days = secs / 86400;
@@ -226,20 +216,16 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-// =============== Буфер обмена ===============
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClipItem {
     pub id: String,
-    pub kind: String, // text | image | files
+    pub kind: String,
     #[serde(default)]
     pub text: String,
     #[serde(default)]
     pub files: Vec<String>,
-    /// Имя PNG-файла в папке images (для картинок)
     #[serde(default)]
     pub image: String,
-    /// Маленькое превью картинки (data:URL)
     #[serde(default)]
     pub thumb: String,
     pub ts: i64,
@@ -275,7 +261,6 @@ fn clip_seq() -> u32 {
     0
 }
 
-/// Менеджеры паролей помечают свои записи особыми форматами — такие не сохраняем.
 #[cfg(windows)]
 fn clip_excluded() -> bool {
     use windows::core::HSTRING;
@@ -315,7 +300,6 @@ pub fn start_clipboard(app: &AppHandle) {
                 if !enabled || clip_excluded() || seq == app.state::<AppState>().ext.tools.clip_own_seq.load(Ordering::SeqCst) {
                     continue;
                 }
-                // Владелец буфера может ещё дописывать форматы.
                 std::thread::sleep(Duration::from_millis(80));
                 let Ok(mut cb) = arboard::Clipboard::new() else { continue };
                 let id = format!("c{:x}", crate::media::now_ms());
@@ -351,7 +335,6 @@ pub fn start_clipboard(app: &AppHandle) {
                 let st = app.state::<AppState>();
                 let snapshot = {
                     let mut list = st.ext.tools.clip.lock();
-                    // Повтор того же текста — просто поднимаем наверх.
                     if let Some(pos) = list.iter().position(|x| x.kind == item.kind && x.kind != "image" && x.text == item.text && x.files == item.files) {
                         let mut old = list.remove(pos);
                         old.ts = item.ts;
@@ -359,7 +342,6 @@ pub fn start_clipboard(app: &AppHandle) {
                     } else {
                         list.insert(0, item);
                     }
-                    // Лишнее (кроме закреплённых) удаляем вместе с картинками.
                     let mut kept = 0usize;
                     list.retain(|x| {
                         if x.pinned {
@@ -421,7 +403,7 @@ pub async fn clip_use(app: AppHandle, id: String, paste: bool) -> R<()> {
         crate::system::imp::set_foreground(prev);
         tokio::time::sleep(Duration::from_millis(120)).await;
         crate::system::imp::release_modifiers();
-        crate::system::imp::send_combo(&[0x11, 0x56])?; // Ctrl+V
+        crate::system::imp::send_combo(&[0x11, 0x56])?;
     }
     Ok(())
 }

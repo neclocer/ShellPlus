@@ -1,5 +1,3 @@
-// Круговое меню: внутреннее кольцо секторов и второе кольцо подменю снаружи.
-// Используется и в настоящем колесе, и в живом превью редактора.
 import { AnimatePresence, motion } from "framer-motion";
 import type { WheelItem } from "../lib/types";
 import { Icon } from "./Icon";
@@ -11,7 +9,6 @@ export const R1_OUT = 170;
 export const R2_IN = 178;
 export const R2_OUT = 262;
 
-/** Угол в градусах: 0 — вверх, по часовой стрелке. */
 export function ring1Angles(n: number): { center: number; span: number }[] {
   const span = 360 / Math.max(n, 1);
   return Array.from({ length: n }, (_, i) => ({ center: i * span, span }));
@@ -30,7 +27,6 @@ function polar(cx: number, cy: number, r: number, deg: number) {
 
 export function sectorPath(cx: number, cy: number, r0: number, r1: number, a0: number, a1: number): string {
   if (a1 - a0 >= 359.9) {
-    // Полное кольцо (одна кнопка в колесе)
     return `M ${cx} ${cy - r1} A ${r1} ${r1} 0 1 1 ${cx - 0.01} ${cy - r1} Z M ${cx} ${cy - r0} A ${r0} ${r0} 0 1 0 ${cx + 0.01} ${cy - r0} Z`;
   }
   const [x0, y0] = polar(cx, cy, r1, a0);
@@ -41,7 +37,6 @@ export function sectorPath(cx: number, cy: number, r0: number, r1: number, a0: n
   return `M ${x0} ${y0} A ${r1} ${r1} 0 ${large} 1 ${x1} ${y1} L ${x2} ${y2} A ${r0} ${r0} 0 ${large} 0 ${x3} ${y3} Z`;
 }
 
-/** Что под курсором: индекс в первом кольце и (если открыто подменю) во втором. */
 export function hitTest(
   items: WheelItem[],
   openSub: number | null,
@@ -63,7 +58,6 @@ export function hitTest(
     const k = a2.findIndex((s) => diff(ang, s.center) <= s.span / 2);
     if (k >= 0) return { ring: 2, index: k };
   }
-  // Направление важнее расстояния: дальше кольца тоже выбирает сектор (жест «бросок»).
   const i = a1.findIndex((s) => diff(ang, s.center) <= s.span / 2);
   return { ring: 1, index: i };
 }
@@ -76,7 +70,6 @@ interface Props {
   accent?: string;
   hover: { ring: number; index: number };
   openSub: number | null;
-  /** Превью в редакторе: без задержек появления и без центра-подсказки */
   preview?: boolean;
   onItemClick?: (ring: 1 | 2, index: number) => void;
   hint?: string;

@@ -1,6 +1,3 @@
-// Моды ShellPlus: свои JavaScript-модули и связка с Windhawk.
-// Свои моды меняют только поверхности ShellPlus (остров, док, виджеты, обои) и работают
-// в ограниченной песочнице. В чужие программы Windows они не лезут.
 import { invoke } from "./ipc";
 
 export type ModTarget = "island" | "dock" | "widgets" | "wallpaper";

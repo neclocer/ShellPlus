@@ -1,5 +1,3 @@
-//! Модули рабочего стола: док, виджеты (этап 3), обои (этап 5), маскот (этап 6).
-//! Каждый включается в настройках; выключенный модуль не создаёт окна и не тратит ресурсы.
 
 use crate::{windows_mgr, winutil, AppState};
 use serde_json::json;
@@ -7,13 +5,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-/// Окно дока выше самой полосы: сверху остаётся место для меню и подсказок,
-/// а пустая часть пропускает клики насквозь.
 pub const DOCK_H: f64 = 420.0;
 
 #[derive(Default)]
 pub struct DesktopState {
-    /// Состояние автоскрытия панели задач до нас (чтобы вернуть при выходе).
     pub taskbar_prev: parking_lot::Mutex<Option<bool>>,
     pub stats_on: AtomicBool,
     pub dock_watch_on: AtomicBool,
@@ -60,7 +55,6 @@ fn overlay(app: &AppHandle, label: &str, w: f64, h: f64) -> tauri::Result<Webvie
         .skip_taskbar(true)
         .visible(false)
         .focused(false)
-        // Док, как панель задач, не забирает фокус у окна, в котором работаешь.
         .focusable(label != "dock")
         .inner_size(w, h)
         .build()
@@ -135,8 +129,6 @@ pub fn position_widgets(app: &AppHandle) {
     let _ = win.set_position(PhysicalPosition::new(wa.position.x, wa.position.y));
 }
 
-// ---------------- Панель задач ----------------
-
 fn sync_taskbar(app: &AppHandle) {
     let want = {
         let st = app.state::<AppState>();
@@ -148,10 +140,8 @@ fn sync_taskbar(app: &AppHandle) {
     if want && prev.is_none() {
         let was = winutil::taskbar_hide();
         *prev = Some(was);
-        // Отметка на диске: если программа упадёт, при следующем запуске панель вернётся.
         let _ = std::fs::write(taskbar_marker(), if was { "1" } else { "0" });
         tracing::info!("панель задач спрятана (автоскрытие было: {was})");
-        // Рабочая область меняется не сразу.
         let a = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(800));
@@ -169,7 +159,6 @@ fn sync_taskbar(app: &AppHandle) {
         return;
     }
     drop(prev);
-    // Галочку «на всех дисплеях» можно переключить и при уже спрятанной панели.
     if want {
         let mm_off = app.state::<AppState>().config.read().get("dock", "mm_off").as_bool().unwrap_or(true);
         if mm_off {
@@ -180,16 +169,12 @@ fn sync_taskbar(app: &AppHandle) {
     }
 }
 
-// ------- «Показывать панель задач на всех дисплеях» -------
-
-/// Нужно перезапустить Проводник, чтобы он перестал показывать вторую панель.
 pub static MM_NEEDS_RESTART: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn mm_marker() -> std::path::PathBuf {
     crate::config::data_dir().join("mmtaskbar-prev")
 }
 
-/// При двух и более мониторах выключаем в Windows панель на всех дисплеях; прежнее значение — в файле.
 fn mm_disable() {
     if winutil::monitor_count() < 2 || mm_marker().exists() {
         return;
@@ -209,7 +194,6 @@ fn mm_disable() {
     });
 }
 
-/// Возвращаем прежнее значение (выключение опции, выход, восстановление после сбоя).
 pub fn mm_restore() {
     let Ok(v) = std::fs::read_to_string(mm_marker()) else { return };
     let old = v.trim().parse::<u32>().ok();
@@ -235,8 +219,6 @@ pub async fn taskbar_mm_status() -> MmStatus {
     }
 }
 
-/// Перезапуск Проводника по кнопке в настройках. Обои живут внутри окна рабочего стола Проводника,
-/// поэтому перед этим их отцепляем, а потом ставим заново.
 #[tauri::command]
 pub async fn restart_explorer(app: AppHandle) {
     tracing::info!("перезапуск Проводника по кнопке");
@@ -252,7 +234,6 @@ fn taskbar_marker() -> std::path::PathBuf {
     crate::config::data_dir().join("taskbar-hidden")
 }
 
-/// Если в прошлый раз программа завершилась, не вернув панель задач (сбой, снятие задачи), — возвращаем.
 pub fn restore_taskbar_after_crash() {
     let m = taskbar_marker();
     if let Ok(v) = std::fs::read_to_string(&m) {
@@ -273,8 +254,6 @@ pub fn restore_taskbar(app: &AppHandle) {
     mm_restore();
 }
 
-// ---------------- Док: «прячется, когда окно касается дока» ----------------
-
 fn start_dock_watch(app: &AppHandle) {
     let st = app.state::<AppState>();
     if st.ext.desktop.dock_watch_on.swap(true, Ordering::SeqCst) {
@@ -291,8 +270,6 @@ fn start_dock_watch(app: &AppHandle) {
             loop {
                 std::thread::sleep(Duration::from_millis(125));
                 tick = tick.wrapping_add(1);
-                // Курсор у нижнего края экрана дока — показываем док поверх любых окон
-                // (после короткой задержки, чтобы не выезжал случайно; в играх — нет).
                 if tick % 8 == 1 || geo.is_none() {
                     geo = app.get_webview_window("dock").and_then(|w| Some((w.outer_position().ok()?, w.inner_size().ok()?)));
                 }
@@ -308,12 +285,9 @@ fn start_dock_watch(app: &AppHandle) {
                         }
                     }
                 }
-                // Следим за панелями задач каждые 125 мс: каждое их изменение — в лог.
                 if app.state::<AppState>().ext.desktop.taskbar_prev.lock().is_some() {
                     winutil::watch_secondary();
                 }
-                // Прятать по событию показа умеет отдельный поток; здесь — запасная проверка раз в 2 с
-                // (например, после перезапуска Проводника) и конец «подглядывания» в трей.
                 if tick % 4 != 0 {
                     continue;
                 }
@@ -325,7 +299,6 @@ fn start_dock_watch(app: &AppHandle) {
                     return;
                 };
                 let (Ok(pos), Ok(size), Ok(s)) = (win.outer_position(), win.inner_size(), win.scale_factor()) else { continue };
-                // Полоса самого дока — нижние ~110 px окна.
                 let bar_top = pos.y + size.height as i32 - (110.0 * s) as i32;
                 let covered = winutil::foreground_rect()
                     .map(|r| r.bottom > bar_top && r.top < pos.y + size.height as i32 && r.right > pos.x && r.left < pos.x + size.width as i32)
@@ -338,8 +311,6 @@ fn start_dock_watch(app: &AppHandle) {
         })
         .ok();
 }
-
-// ---------------- Загрузка системы для виджетов ----------------
 
 fn start_stats(app: &AppHandle) {
     let st = app.state::<AppState>();
@@ -382,8 +353,6 @@ fn start_stats(app: &AppHandle) {
         .ok();
 }
 
-// ---------------- Команды дока ----------------
-
 #[tauri::command]
 pub async fn dock_windows() -> Vec<winutil::WinInfo> {
     winutil::list_windows()
@@ -404,7 +373,6 @@ pub async fn app_icon(path: String, hwnd: Option<isize>, aumid: Option<String>) 
     tauri::async_runtime::spawn_blocking(move || winutil::app_icon_data_url(&path, hwnd, aumid.as_deref())).await.ok().flatten()
 }
 
-/// Открыть файлы в программе (файл перетащили на иконку в доке).
 #[tauri::command]
 pub async fn open_with(app_path: String, files: Vec<String>) -> Result<(), String> {
     let args = files.iter().map(|f| format!("\"{f}\"")).collect::<Vec<_>>().join(" ");
@@ -426,7 +394,6 @@ pub async fn special_folder(app: AppHandle, kind: String) -> Result<(), String> 
     }
 }
 
-/// Список недавно запущенных программ для подсказок (exe активных окон).
 #[tauri::command]
 pub async fn running_apps() -> Vec<String> {
     let mut v: Vec<String> = winutil::list_windows().into_iter().map(|w| w.exe).filter(|e| !e.is_empty()).collect();

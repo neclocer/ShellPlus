@@ -1,7 +1,3 @@
-//! Свой проводник: файлы на дисках компьютера.
-//! Копирование, перенос и удаление идут через системный SHFileOperation, поэтому
-//! удаление всегда в Корзину (можно вернуть), а при конфликтах имён Windows показывает свой обычный вопрос.
-//! Системный проводник, ассоциации файлов и реестр не трогаются.
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -62,7 +58,6 @@ pub async fn fs_list(path: String, hidden: bool) -> R<Value> {
     .map_err(|e| e.to_string())?
 }
 
-/// Быстрые места и диски.
 #[tauri::command]
 pub async fn fs_places() -> Value {
     let mut places = vec![];
@@ -120,7 +115,6 @@ fn volume_label(_d: &str) -> String {
     "Диск".into()
 }
 
-/// [свободно, всего] в байтах.
 #[cfg(windows)]
 fn disk_free(p: &Path) -> Option<[u64; 2]> {
     use windows::core::HSTRING;
@@ -135,7 +129,6 @@ fn disk_free(_p: &Path) -> Option<[u64; 2]> {
     None
 }
 
-/// Превью картинки (PNG), с кэшем на диске по пути, размеру и времени изменения.
 #[tauri::command]
 pub async fn fs_thumb(path: String, size: u32) -> R<tauri::ipc::Response> {
     let bytes = tauri::async_runtime::spawn_blocking(move || -> R<Vec<u8>> {
@@ -168,7 +161,6 @@ pub async fn fs_thumb(path: String, size: u32) -> R<tauri::ipc::Response> {
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-/// Иконка файла как data:URL. Для обычных файлов — по расширению (одна на тип), для exe/ico/lnk — своя.
 #[tauri::command]
 pub async fn fs_icon(path: String) -> Option<String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -211,7 +203,6 @@ pub async fn fs_rename(path: String, name: String) -> R<String> {
     Ok(to.display().to_string())
 }
 
-/// copy | move | trash. Удаление — только в Корзину.
 #[tauri::command]
 pub async fn fs_op(op: String, paths: Vec<String>, dest: Option<String>) -> R<()> {
     if paths.is_empty() {
@@ -226,7 +217,6 @@ pub async fn fs_open(path: String) -> R<()> {
     crate::system::imp::shell_execute(&path, "", "open", "", true)
 }
 
-/// Показать файл в обычном проводнике Windows.
 #[tauri::command]
 pub async fn fs_reveal(path: String) -> R<()> {
     #[cfg(windows)]
@@ -246,7 +236,6 @@ pub async fn fs_reveal(path: String) -> R<()> {
     }
 }
 
-/// Поиск по имени внутри папки (с подпапками), не больше 500 совпадений и 6 уровней.
 #[tauri::command]
 pub async fn fs_search(dir: String, query: String, hidden: bool) -> R<Vec<FsEntry>> {
     let q = query.to_lowercase();
@@ -307,7 +296,6 @@ mod imp {
         let (func, flags) = match op {
             "copy" => (FO_COPY, FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR),
             "move" => (FO_MOVE, FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR),
-            // В Корзину без лишнего вопроса: удаление из ShellPlus всегда можно отменить.
             "trash" => (FO_DELETE, FOF_ALLOWUNDO | FOF_NOCONFIRMATION),
             _ => return Err("неизвестная операция".into()),
         };

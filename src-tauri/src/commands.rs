@@ -1,5 +1,3 @@
-//! Команды, которые вызывают окна интерфейса. Окна только рисуют и просят ядро,
-//! вся работа с файлами, системой и сетью — здесь.
 
 use crate::actions::{self, Action};
 use crate::{config, hotkeys, media, net, wheels, windows_mgr, AppState};
@@ -14,7 +12,6 @@ pub fn broadcast_config(app: &AppHandle) {
     let _ = app.emit("config://changed", cfg);
 }
 
-/// Применяет изменённую секцию: сохраняет и включает или выключает модули.
 pub fn apply_section(app: &AppHandle, name: &str, value: Value) -> R<()> {
     {
         let st = app.state::<AppState>();
@@ -103,8 +100,6 @@ pub fn reload_wheels(app: &AppHandle) {
     let _ = app.emit("wheels://changed", list);
 }
 
-// ---------------- Конфиг ----------------
-
 #[tauri::command]
 pub async fn get_config(app_h: tauri::AppHandle) -> Value {
     let state = tauri::Manager::state::<AppState>(&app_h);
@@ -126,8 +121,6 @@ pub async fn take_pending(app_h: tauri::AppHandle) -> Option<String> {
     let state = tauri::Manager::state::<AppState>(&app_h);
     state.pending_section.lock().take()
 }
-
-// ---------------- Колёса ----------------
 
 #[tauri::command]
 pub async fn list_wheels(app_h: tauri::AppHandle) -> Vec<Value> {
@@ -183,14 +176,11 @@ pub async fn export_wheel(app_h: tauri::AppHandle, id: String, path: String) -> 
     std::fs::write(&path, serde_json::to_string_pretty(&w).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 
-// ---------------- Действия и колесо ----------------
-
 #[tauri::command]
 pub async fn run_action(app: AppHandle, action: Action) -> R<String> {
     actions::run(&app, action).await
 }
 
-/// Выполнить действие из колеса: спрятать колесо, вернуть фокус программе пользователя, выполнить.
 #[tauri::command]
 pub async fn wheel_run(app: AppHandle, action: Action) -> R<String> {
     windows_mgr::hide_wheel(&app, true);
@@ -213,8 +203,6 @@ pub async fn wheel_hide(app: AppHandle) {
 pub async fn builtin_actions() -> Vec<Value> {
     actions::BUILTINS.iter().map(|(id, label)| json!({"id": id, "label": label})).collect()
 }
-
-// ---------------- Окна ----------------
 
 #[tauri::command]
 pub async fn set_hit_rects(app: AppHandle, window: WebviewWindow, rects: Vec<windows_mgr::Rect>) {
@@ -239,7 +227,6 @@ pub async fn open_window(app: AppHandle, kind: String, arg: Option<String>) -> R
     r.map_err(|e| e.to_string())
 }
 
-/// Окно сообщает, что отрисовалось: показываем его без белой вспышки.
 #[tauri::command]
 pub async fn window_ready(app: AppHandle, window: WebviewWindow) {
     let label = window.label().to_string();
@@ -261,8 +248,6 @@ pub async fn window_ready(app: AppHandle, window: WebviewWindow) {
         }
     }
 }
-
-// ---------------- Музыка ----------------
 
 #[tauri::command]
 pub async fn media_get(app_h: tauri::AppHandle) -> media::MediaState {
@@ -290,8 +275,6 @@ pub async fn lyrics_get(title: String, artist: String, album: String, duration_m
 async fn lyrics_get_inner(title: &str, artist: &str, album: &str, duration_ms: i64) -> R<net::Lyrics> {
     net::lyrics(title, artist, album, duration_ms).await
 }
-
-// ---------------- Погода ----------------
 
 #[tauri::command]
 pub async fn weather_get(app_h: tauri::AppHandle) -> Option<net::Weather> {
@@ -343,8 +326,6 @@ pub fn start_weather_loop(app: AppHandle) {
     });
 }
 
-// ---------------- Разное ----------------
-
 #[tauri::command]
 pub async fn app_info(app: AppHandle) -> Value {
     json!({
@@ -376,7 +357,6 @@ pub async fn js_log(window: WebviewWindow, level: String, message: String) {
     }
 }
 
-/// Читает картинку (иконку) и возвращает data:URL — для встраивания в колесо.
 #[tauri::command]
 pub async fn read_image_data_url(path: String) -> R<String> {
     use base64::Engine;
@@ -421,13 +401,11 @@ pub async fn wheel_is_open(app_h: tauri::AppHandle) -> bool {
     state.wheel_open.load(Ordering::SeqCst)
 }
 
-/// Команда маскоту из его окна: drag_start, drag_end, jump, sit.
 #[tauri::command]
 pub async fn mascot_cmd(app: AppHandle, cmd: String) {
     crate::mascot::command(&app, cmd);
 }
 
-/// Импорт обоев Wallpaper Engine из папки (или по пути к project.json).
 #[tauri::command]
 pub async fn we_import(path: String) -> R<crate::we::ImportResult> {
     tracing::info!("импорт обоев Wallpaper Engine: {path}");
@@ -438,7 +416,6 @@ pub async fn we_import(path: String) -> R<crate::we::ImportResult> {
     r
 }
 
-/// Файл распакованных обоев Wallpaper Engine (картинки и описание сцены) — только из папки ShellPlus\we.
 #[tauri::command]
 pub async fn we_file(path: String) -> R<tauri::ipc::Response> {
     let base = crate::config::data_dir().join("we");
@@ -452,7 +429,6 @@ pub async fn we_file(path: String) -> R<tauri::ipc::Response> {
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-/// Начать перетаскивание острова (кнопка мыши зажата на нём и курсор сдвинулся).
 #[tauri::command]
 pub async fn island_drag(app: AppHandle) {
     windows_mgr::island_drag(&app);

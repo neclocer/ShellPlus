@@ -1,6 +1,3 @@
-//! Живые и видеообои: окно встраивается за иконки рабочего стола (приём с WorkerW).
-//! Видео декодирует видеокарта (через WebView2), а ядро ставит обои на паузу,
-//! когда поверх игра или полноэкранное окно, когда стол закрыт окном, и на батарее.
 
 use crate::{windows_mgr, AppState};
 use serde_json::json;
@@ -10,12 +7,9 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 
 static WATCH_ON: AtomicBool = AtomicBool::new(false);
 static ATTACHED: AtomicBool = AtomicBool::new(false);
-/// Окно обоев закрываем мы сами (выключили обои, выход) — тогда пересоздавать не надо.
 static CLOSING: AtomicBool = AtomicBool::new(false);
 static RECREATED: parking_lot::Mutex<Vec<std::time::Instant>> = parking_lot::Mutex::new(Vec::new());
 
-/// Окно обоев закрылось не по нашей воле (обычно Проводник пересоздал окно рабочего стола,
-/// в которое мы встроились). Если обои включены — ставим заново, но не чаще 3 раз в минуту.
 pub fn on_destroyed(app: &AppHandle) {
     ATTACHED.store(false, Ordering::SeqCst);
     if CLOSING.swap(false, Ordering::SeqCst) || !enabled(app) {
@@ -92,7 +86,6 @@ fn fit(app: &AppHandle, w: &WebviewWindow) {
     }
 }
 
-/// Окно показано — встраиваем его за иконки.
 pub fn after_show(app: &AppHandle, win: &WebviewWindow) {
     if win.label() != "wallpaper" {
         return;
@@ -131,22 +124,16 @@ fn attach(app: &AppHandle, win: &WebviewWindow) {
     }
     unsafe {
         let Ok(progman) = FindWindowW(windows::core::w!("Progman"), PCWSTR::null()) else { return };
-        // Просим Проводник создать WorkerW за иконками.
         let mut r = 0usize;
         let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0xD), LPARAM(0x1), SMTO_NORMAL, 1000, Some(&mut r));
         let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0), LPARAM(0), SMTO_NORMAL, 1000, Some(&mut r));
-        // Windows 11 24H2: WorkerW живёт внутри Progman, рядом с окном иконок.
         let mut worker = FindWindowExW(Some(progman), None, windows::core::w!("WorkerW"), PCWSTR::null()).unwrap_or_default();
         let inside = !worker.0.is_null();
         if !inside {
-            // Классическая схема: WorkerW сразу за окном, в котором лежат иконки.
             let _ = EnumWindows(Some(find), LPARAM(&mut worker as *mut _ as isize));
         }
         let build = windows_build();
         let dv = FindWindowExW(Some(progman), None, windows::core::w!("SHELLDLL_DefView"), PCWSTR::null()).unwrap_or_default();
-        // Windows 11 24H2: окно иконок и WorkerW живут прямо в Progman, а сам Progman рисуется композитором.
-        // Тогда обои — дочернее окно Progman между иконками и WorkerW, и обязательно «слоистое»
-        // (WS_EX_LAYERED), иначе композитор его не показывает.
         let new_scheme = inside && !dv.0.is_null();
         let parent = if new_scheme { progman } else if worker.0.is_null() { progman } else { worker };
         tracing::info!(
@@ -161,10 +148,8 @@ fn attach(app: &AppHandle, win: &WebviewWindow) {
         if SetParent(ours, Some(parent)).is_ok() {
             ATTACHED.store(true, Ordering::SeqCst);
             if let Some(m) = windows_mgr::monitor_by_index(app, 0) {
-                // Координаты относительно родителя (виртуального экрана).
                 let vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
                 let vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
-                // В новой схеме ставим сразу под окном иконок, в старой — в самый низ WorkerW.
                 let after = if new_scheme { dv } else { HWND_BOTTOM };
                 let _ = SetWindowPos(
                     ours,
@@ -177,10 +162,8 @@ fn attach(app: &AppHandle, win: &WebviewWindow) {
                 );
             }
             if new_scheme {
-                // WorkerW (обычные обои Windows) — под нашим окном.
                 let _ = SetWindowPos(worker, Some(ours), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             } else if !dv.0.is_null() {
-                // Иконки рабочего стола должны остаться поверх обоев.
                 let _ = SetWindowPos(dv, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             }
             let mut r = windows::Win32::Foundation::RECT::default();
@@ -200,7 +183,6 @@ fn attach(app: &AppHandle, win: &WebviewWindow) {
     }
 }
 
-/// Номер сборки Windows (26100 и выше — 24H2).
 #[cfg(windows)]
 fn windows_build() -> String {
     use windows::core::HSTRING;
@@ -243,7 +225,6 @@ fn detach(win: &WebviewWindow) {
 #[cfg(not(windows))]
 fn detach(_win: &WebviewWindow) {}
 
-/// Перерисовать обычные обои Windows (чтобы не остался последний кадр видео).
 #[cfg(windows)]
 fn refresh_desktop() {
     use windows::Win32::UI::WindowsAndMessaging::*;
@@ -258,8 +239,6 @@ fn refresh_desktop() {
 #[cfg(not(windows))]
 fn refresh_desktop() {}
 
-/// Правила экономии: пауза в играх и полноэкранных приложениях, когда стол закрыт,
-/// и на батарее. Плюс положение мыши для интерактивных обоев.
 fn start_watch(app: &AppHandle) {
     if WATCH_ON.swap(true, Ordering::SeqCst) {
         return;
@@ -293,7 +272,6 @@ fn start_watch(app: &AppHandle) {
                         let _ = app.emit_to("wallpaper", "wallpaper://pause", json!({"pause": pause, "fullscreen": fs.busy, "covered": covered, "battery": power.on_battery}));
                     }
                 }
-                // Мышь для интерактивных обоев — только когда обои не на паузе и мышь двигалась.
                 if last_pause == Some(false) {
                     if let Ok(c) = app.cursor_position() {
                         if (c.x, c.y) != last_cur {

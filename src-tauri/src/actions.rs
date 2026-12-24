@@ -1,4 +1,3 @@
-//! Действия секторов колеса и кнопок острова. Выполняет только ядро.
 
 use crate::system::{self, imp};
 use serde::{Deserialize, Serialize};
@@ -64,7 +63,6 @@ pub struct ChainStep {
 }
 
 impl Action {
-    /// Действию нужно, чтобы активным было окно пользователя (нажатия и ввод текста).
     pub fn needs_focus(&self) -> bool {
         match self {
             Action::Hotkey { .. } | Action::Text { .. } => true,
@@ -74,7 +72,6 @@ impl Action {
     }
 }
 
-/// Встроенные действия программы: имя → подпись для редактора.
 pub const BUILTINS: &[(&str, &str)] = &[
     ("media_toggle", "Пауза / играть"),
     ("media_next", "Следующий трек"),

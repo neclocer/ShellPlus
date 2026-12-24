@@ -1,11 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { api, inTauri } from "./ipc";
 
-/**
- * Сообщает ядру, где в прозрачном окне нарисовано что-то живое. В остальных местах
- * клики уходят сквозь окно на рабочий стол. Опрашивает размеры раз в 60 мс и шлёт
- * только изменения, так что анимации формы учитываются сами.
- */
 export function useHitRects(refs: RefObject<HTMLElement | null>[], pad = 4, extra: number[][] = [], extendFirstDown = false) {
   const latest = useRef(refs);
   latest.current = refs;
@@ -19,7 +14,6 @@ export function useHitRects(refs: RefObject<HTMLElement | null>[], pad = 4, extr
         if (!el) return;
         const b = el.getBoundingClientRect();
         if (b.width < 1 || b.height < 1) return;
-        // Для дока: зона тянется до нижнего края экрана, иначе курсор в щели под доком «уходит» из него.
         const h = i === 0 && extendFirstDown ? Math.max(b.height + pad * 2, window.innerHeight - (b.top - pad)) : b.height + pad * 2;
         rects.push([Math.floor(b.left - pad), Math.floor(b.top - pad), Math.ceil(b.width + pad * 2), Math.ceil(h)]);
       });

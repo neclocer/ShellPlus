@@ -1,4 +1,3 @@
-// SSH-терминал во вкладках: xterm.js, цвета под тему, сохранённые команды, переподключение.
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as XTerm } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
@@ -82,7 +81,6 @@ export default function TerminalWindow() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Перекрашиваем терминалы при смене темы.
   useEffect(() => {
     const t = setTimeout(() => terms.forEach(({ term }) => (term.options.theme = xtermTheme())), 50);
     return () => clearTimeout(t);
@@ -275,7 +273,6 @@ function TermPane({ tab, visible, onReady }: { tab: Tab; visible: boolean; onRea
       const t = tabRef.current;
       if (t.termId && t.status === "open") srv.termResize(t.termId, cols, rows);
     });
-    // Ctrl+Shift+C / Ctrl+Shift+V — копировать и вставить.
     term.attachCustomKeyEventHandler((e) => {
       if (e.type === "keydown" && e.ctrlKey && e.shiftKey && e.code === "KeyC") {
         navigator.clipboard.writeText(term.getSelection());
@@ -294,7 +291,6 @@ function TermPane({ tab, visible, onReady }: { tab: Tab; visible: boolean; onRea
       try {
         fit.fit();
       } catch {
-        /* окно скрыто */
       }
     });
     ro.observe(box.current);

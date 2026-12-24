@@ -1,4 +1,3 @@
-// Токены дизайна. Один набор CSS-переменных на все окна: тема меняет всё сразу.
 import { useEffect, useRef, useState } from "react";
 import { on } from "./ipc";
 import { useApp } from "./store";
@@ -7,7 +6,7 @@ import type { Config } from "./types";
 type Mode = "light" | "dark";
 
 interface Palette {
-  panel: string; // rgb без альфы
+  panel: string;
   panelSolid: string;
   text: string;
   dim: string;
@@ -87,7 +86,6 @@ export function applyTheme(g: Config["general"], coverAccent: string | null, opt
   };
   const prevMode = root.dataset.mode;
   const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
-  // Смена темы: круг новой темы расходится от курсора (400 мс).
   if (opts.animateFrom && prevMode && prevMode !== mode && doc.startViewTransition && !reducedMotion(g)) {
     const { x, y } = opts.animateFrom;
     const rad = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
@@ -118,12 +116,10 @@ window.addEventListener("pointermove", (e) => {
   lastPointer.y = e.clientY;
 });
 
-/** Применяет тему из конфига и следит за её изменением. */
 export function useThemeSync() {
   const general = useApp((s) => s.config?.general);
   const cover = useApp((s) => s.coverAccent);
   const first = useRef(true);
-  // Примерка темы из галереи: окно настроек шлёт событие, остров и колесо сразу перекрашиваются.
   const [preview, setPreview] = useState<{ preset: string } | null>(null);
   useEffect(() => {
     const un = on<{ preset: string } | null>("theme://preview", setPreview);

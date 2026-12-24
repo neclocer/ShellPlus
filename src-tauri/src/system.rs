@@ -1,12 +1,7 @@
-//! Работа с Windows: окна, клавиатура, запуск программ, питание.
-//! Всё системное спрятано за cfg(windows); на других ОС — заглушки,
-//! чтобы проект проверялся и собирался везде.
 
 #[derive(Debug, Clone, Copy, serde::Serialize, PartialEq, Eq, Default)]
 pub struct FullscreenState {
-    /// Поверх открыто приложение на весь экран (видео, презентация, игра).
     pub busy: bool,
-    /// Полноэкранная игра (Direct3D).
     pub game: bool,
 }
 
@@ -17,7 +12,6 @@ pub struct PowerState {
     pub saver: bool,
 }
 
-/// Разбирает сочетание вида "Ctrl+Shift+Esc" в список виртуальных кодов клавиш.
 pub fn parse_combo(combo: &str) -> Result<Vec<u16>, String> {
     let mut out = vec![];
     for raw in combo.split('+').map(|s| s.trim()).filter(|s| !s.is_empty()) {
@@ -132,7 +126,6 @@ pub mod imp {
         }
     }
 
-    /// AppUserModelID упакованной программы (MSIX/Store) по её процессу.
     pub fn process_aumid(pid: u32) -> Option<String> {
         use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
         unsafe {
@@ -157,7 +150,6 @@ pub mod imp {
         pid
     }
 
-    /// Полный путь exe активного окна.
     pub fn foreground_exe_path() -> Option<String> {
         let h = foreground_hwnd();
         if h == 0 {
@@ -191,7 +183,6 @@ pub mod imp {
     }
 
     pub fn mouse_left_down() -> bool {
-        // С учётом «левши»: основная кнопка мыши.
         let swapped = unsafe { windows::Win32::UI::WindowsAndMessaging::GetSystemMetrics(windows::Win32::UI::WindowsAndMessaging::SM_SWAPBUTTON) } != 0;
         key_down(if swapped { 0x02 } else { 0x01 })
     }
@@ -206,7 +197,6 @@ pub mod imp {
         Ok(())
     }
 
-    /// Отпускает модификаторы, которые пользователь мог ещё держать после хоткея колеса.
     pub fn release_modifiers() {
         let inputs: Vec<INPUT> = [0x10u16, 0x11, 0x12, 0x5B].iter().map(|k| key_input(*k, true)).collect();
         unsafe {
@@ -239,7 +229,6 @@ pub mod imp {
         Ok(())
     }
 
-    /// ShellExecute: открывает файл, папку, ссылку или запускает программу.
     pub fn shell_execute(file: &str, args: &str, verb: &str, dir: &str, show: bool) -> Result<(), String> {
         let file_h = HSTRING::from(file);
         let args_h = HSTRING::from(args);
@@ -397,7 +386,6 @@ pub mod imp {
     }
 }
 
-/// Имя exe активной программы в нижнем регистре, например "code.exe".
 pub fn foreground_exe_name() -> Option<String> {
     let p = imp::foreground_exe_path()?;
     std::path::Path::new(&p).file_name().map(|s| s.to_string_lossy().to_lowercase())

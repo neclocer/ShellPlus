@@ -1,10 +1,3 @@
-// Запуск своих модов внутри окна ShellPlus.
-//
-// Важно про безопасность: мод — это JavaScript, который пользователь сам написал и сам включил.
-// Он работает в том же окне, поэтому это не жёсткая песочница от злого кода, а ограниченный
-// набор возможностей: моду даётся объект `shellplus` и свой слой в DOM, а не весь браузер.
-// Доступ к музыке, погоде, буферу и сети включается только разрешениями из шапки мода.
-// В чужие программы Windows мод не лезет вообще: таких возможностей ему не дают.
 import { api, inTauri, on } from "./ipc";
 import { mods as modsApi, type ModForTarget, type ModTarget } from "./mods";
 
@@ -46,7 +39,6 @@ function makeApi(mod: ModForTarget, target: ModTarget, running: Running) {
     onCleanup(fn: () => void) {
       running.cleanups.push(fn);
     },
-    // Сеть — только если мод попросил разрешение «net».
     async fetch(url: string, init?: RequestInit) {
       if (!has("net")) {
         log("нет разрешения на сеть");
@@ -68,7 +60,6 @@ function run(mod: ModForTarget, target: ModTarget, host: HTMLElement): Running {
   const running: Running = { id: mod.id, root, style: null, cleanups: [], unlisten: [] };
   const sp = makeApi(mod, target, running);
   try {
-    // Моду не даём ни require/import, ни прямого доступа к tauri: только объект shellplus.
     const fn = new Function("shellplus", `"use strict";\n${mod.source}\n`);
     fn(sp);
   } catch (e) {
@@ -82,7 +73,6 @@ function teardown(r: Running) {
     try {
       c();
     } catch {
-      /* мод мог уже всё убрать */
     }
   }
   for (const u of r.unlisten) u();
@@ -90,10 +80,6 @@ function teardown(r: Running) {
   r.root.remove();
 }
 
-/**
- * Запускает включённые моды для окна и держит их в актуальном состоянии:
- * при событии mods://changed перезапускает. Возвращает функцию остановки.
- */
 export function startMods(target: ModTarget): () => void {
   if (!inTauri) return () => {};
   const host = document.createElement("div");
@@ -114,7 +100,7 @@ export function startMods(target: ModTarget): () => void {
     } catch {
       return;
     }
-    if (mine !== gen) return; // пока грузили, пришёл ещё один reload
+    if (mine !== gen) return;
     running = list.map((m) => run(m, target, host));
   };
 

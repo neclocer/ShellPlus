@@ -1,6 +1,3 @@
-//! SSH и SFTP: терминал, команды, файлы серверов, правка файла на месте.
-//! Пароли и фразы ключей лежат в Диспетчере учётных данных Windows (модуль secrets).
-//! Ключ сервера проверяется: при первом подключении пользователь подтверждает отпечаток.
 
 use crate::config::{config_dir, data_dir};
 use crate::{secrets, AppState};
@@ -65,8 +62,6 @@ pub enum TermCmd {
     Close,
 }
 
-// ---------------- Известные ключи серверов ----------------
-
 fn known_path() -> PathBuf {
     config_dir().join("known_hosts.json")
 }
@@ -104,8 +99,6 @@ impl client::Handler for Client {
     }
 }
 
-// ---------------- Подключение ----------------
-
 pub fn find_server(app: &AppHandle, id_or_name: &str) -> R<Server> {
     let list = app.state::<AppState>().config.read().get("servers", "list");
     let arr = list.as_array().cloned().unwrap_or_default();
@@ -138,7 +131,6 @@ async fn connect(s: &Server) -> R<client::Handle<Client>> {
         Err(e) => {
             if let Some(fp) = seen.lock().clone() {
                 return Err(match expected {
-                    // Структурированная ошибка: интерфейс покажет диалог с отпечатком.
                     None => format!("hostkey-unknown|{fp}"),
                     Some(old) if old != fp => format!("hostkey-changed|{old}|{fp}"),
                     _ => format!("{}: {e}", s.host),
@@ -211,7 +203,6 @@ async fn session(app: &AppHandle, s: &Server) -> R<Arc<client::Handle<Client>>> 
     Ok(h)
 }
 
-/// Выполнить команду и вернуть вывод (stdout + stderr).
 pub async fn exec(app: &AppHandle, s: &Server, command: &str) -> R<(i64, String)> {
     let h = session(app, s).await?;
     let mut ch = h.channel_open_session().await.map_err(|e| e.to_string())?;
@@ -245,8 +236,6 @@ pub async fn run_command(app: &AppHandle, server: &str, command: &str) -> R<Stri
     }
     Ok(out)
 }
-
-// ---------------- Терминал ----------------
 
 pub async fn term_open(app: &AppHandle, server: &str, cols: u32, rows: u32, command: Option<String>) -> R<String> {
     let s = find_server(app, server)?;
@@ -303,8 +292,6 @@ pub fn term_send(app: &AppHandle, id: &str, cmd: TermCmd) -> R<()> {
     tx.send(cmd).map_err(|_| "Терминал закрыт".to_string())
 }
 
-// ---------------- SFTP ----------------
-
 async fn sftp(app: &AppHandle, s: &Server) -> R<Arc<SftpSession>> {
     let st = app.state::<AppState>();
     if let Some(sf) = st.ext.ssh.sftp.lock().await.get(&s.id) {
@@ -318,7 +305,6 @@ async fn sftp(app: &AppHandle, s: &Server) -> R<Arc<SftpSession>> {
     Ok(sf)
 }
 
-/// Повторяет операцию один раз с новым соединением, если старое оборвалось.
 async fn with_sftp<T, F, Fut>(app: &AppHandle, server: &str, f: F) -> R<T>
 where
     F: Fn(Arc<SftpSession>) -> Fut,
@@ -431,7 +417,6 @@ pub async fn sftp_op(app: &AppHandle, server: &str, op: &str, a: &str, b: &str) 
     .await
 }
 
-/// Рекурсивное удаление папки на сервере.
 pub async fn sftp_rm_rf(app: &AppHandle, server: &str, path: &str) -> R<()> {
     let s = find_server(app, server)?;
     let sf = sftp(app, &s).await?;
@@ -563,7 +548,7 @@ pub async fn upload(app: &AppHandle, server: &str, local: &str, remote_dir: &str
     let mut stack = vec![(local.clone(), dest.clone())];
     while let Some((l, r)) = stack.pop() {
         if l.is_dir() {
-            let _ = sf.create_dir(r.clone()).await; // уже есть — не страшно
+            let _ = sf.create_dir(r.clone()).await;
             for e in std::fs::read_dir(&l).map_err(|e| e.to_string())?.flatten() {
                 let n = e.file_name().to_string_lossy().into_owned();
                 stack.push((e.path(), join_remote(&r, &n)));
@@ -595,7 +580,6 @@ async fn upload_file(sf: &SftpSession, local: &Path, remote: &str, mut pr: Optio
     Ok(())
 }
 
-/// Правка на месте: скачать во временную папку, открыть в редакторе, при сохранении залить обратно.
 pub async fn edit(app: &AppHandle, server: &str, remote: &str) -> R<String> {
     use notify::{RecursiveMode, Watcher};
     let s = find_server(app, server)?;
@@ -611,7 +595,6 @@ pub async fn edit(app: &AppHandle, server: &str, remote: &str) -> R<String> {
         src.read_to_end(&mut data).await.map_err(|e| e.to_string())?;
         tokio::fs::write(&local, &data).await.map_err(|e| e.to_string())?;
     }
-    // Слежение за файлом: при сохранении — загрузка на сервер.
     let st = app.state::<AppState>();
     if !st.ext.ssh.edits.lock().contains_key(&local) {
         let (tx, rx) = std::sync::mpsc::channel();
@@ -686,8 +669,6 @@ fn open_in_editor(app: &AppHandle, path: &Path) -> R<()> {
     }
 }
 
-// ---------------- Локальные файлы ----------------
-
 pub fn local_list(path: &str) -> R<Value> {
     let p = if path.is_empty() { dirs::home_dir().unwrap_or_default() } else { PathBuf::from(path) };
     let mut entries = vec![];
@@ -697,7 +678,6 @@ pub fn local_list(path: &str) -> R<Value> {
         #[cfg(windows)]
         {
             use std::os::windows::fs::MetadataExt;
-            // Скрытые и системные файлы не показываем.
             if m.file_attributes() & 0x6 != 0 {
                 continue;
             }
@@ -726,8 +706,6 @@ fn drives() -> Vec<String> {
         vec!["/".into()]
     }
 }
-
-// ---------------- Состояние сервера ----------------
 
 pub async fn status(app: &AppHandle, server: &str) -> R<Value> {
     let s = find_server(app, server)?;

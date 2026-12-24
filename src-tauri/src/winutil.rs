@@ -1,5 +1,3 @@
-//! Окна рабочего стола для дока: список открытых окон, иконки программ, активация,
-//! автоскрытие панели задач.
 
 use serde::Serialize;
 
@@ -8,7 +6,6 @@ pub struct WinInfo {
     pub hwnd: isize,
     pub title: String,
     pub exe: String,
-    /// AppUserModelID окна (есть у UWP/MSIX и многих обычных программ) — по нему берётся иконка из «Приложений».
     pub aumid: Option<String>,
     pub minimized: bool,
     pub active: bool,
@@ -22,7 +19,6 @@ pub struct WinRect {
     pub bottom: i32,
 }
 
-/// RGBA → PNG → data:URL.
 pub fn rgba_to_data_url(w: u32, h: u32, rgba: &[u8]) -> Option<String> {
     use base64::Engine;
     let mut out = Vec::new();
@@ -114,7 +110,6 @@ mod imp {
         out
     }
 
-    /// Нажатие на окно в доке: активное — свернуть, иначе — развернуть и показать.
     pub fn activate(hwnd: isize) {
         let h = HWND(hwnd as *mut _);
         unsafe {
@@ -145,17 +140,15 @@ mod imp {
                 ..Default::default()
             };
             let dc = GetDC(None);
-            // Узнаём размер
             GetDIBits(dc, color, 0, 0, None, &mut bmi, DIB_RGB_COLORS);
             let (w, h) = (bmi.bmiHeader.biWidth.unsigned_abs(), bmi.bmiHeader.biHeight.unsigned_abs());
             let mut res = None;
             if w > 0 && h > 0 && w <= 512 && h <= 512 {
                 bmi.bmiHeader.biBitCount = 32;
                 bmi.bmiHeader.biCompression = BI_RGB.0;
-                bmi.bmiHeader.biHeight = -(h as i32); // сверху вниз
+                bmi.bmiHeader.biHeight = -(h as i32);
                 let mut buf = vec![0u8; (w * h * 4) as usize];
                 if GetDIBits(dc, color, 0, h, Some(buf.as_mut_ptr() as *mut _), &mut bmi, DIB_RGB_COLORS) > 0 {
-                    // BGRA → RGBA; у старых иконок без альфы делаем фон непрозрачным
                     let has_alpha = buf.chunks_exact(4).any(|p| p[3] != 0);
                     for p in buf.chunks_exact_mut(4) {
                         p.swap(0, 2);
@@ -172,7 +165,6 @@ mod imp {
             res
         }
     }
-
 
     fn hbitmap_to_rgba(bmp: windows::Win32::Graphics::Gdi::HBITMAP) -> Option<(u32, u32, Vec<u8>)> {
         unsafe {
@@ -197,7 +189,6 @@ mod imp {
                         if !has_alpha {
                             p[3] = 255;
                         } else if a > 0 && a < 255 {
-                            // Картинка от оболочки с предумноженной альфой — возвращаем обычную.
                             for c in 0..3 {
                                 p[c] = ((p[c] as u32 * 255 + a as u32 / 2) / a as u32).min(255) as u8;
                             }
@@ -211,8 +202,6 @@ mod imp {
         }
     }
 
-    /// Иконка через оболочку Windows (как в Пуске): по пути к файлу или по AppUserModelID.
-    /// Работает и для программ из Microsoft Store (MSIX/UWP), у которых exe лежит в закрытой папке.
     pub fn shell_image(target: &str, by_aumid: bool, size: i32) -> Option<(u32, u32, Vec<u8>)> {
         use windows::core::Interface;
         use windows::Win32::Foundation::SIZE;
@@ -249,7 +238,6 @@ mod imp {
         }
     }
 
-    /// Иконка, которую окно показывает само (WM_GETICON или иконка класса окна).
     pub fn window_icon_rgba(h: isize) -> Option<(u32, u32, Vec<u8>)> {
         unsafe {
             let hwnd = HWND(h as *mut _);
@@ -264,19 +252,16 @@ mod imp {
             if res == 0 {
                 return None;
             }
-            // Иконку окна не уничтожаем: она принадлежит окну.
             hicon_to_rgba(HICON(res as *mut _))
         }
     }
 
-    /// Программа из Microsoft Store (exe в WindowsApps): её AppUserModelID и файл логотипа из AppxManifest.xml.
     pub fn package_info(exe: &str) -> Option<(String, Option<std::path::PathBuf>)> {
         let lower = exe.to_lowercase();
         let i = lower.find("\\windowsapps\\")?;
         let rest = &exe[i + "\\windowsapps\\".len()..];
         let folder = rest.split('\\').next()?;
         let root = std::path::Path::new(&exe[..i + "\\windowsapps\\".len()]).join(folder);
-        // Папка пакета: Имя_Версия_Платформа__ИдИздателя → семейство Имя_ИдИздателя.
         let name = folder.split('_').next()?;
         let publisher_id = folder.rsplit("__").next().filter(|p| *p != folder)?;
         let manifest = std::fs::read_to_string(root.join("AppxManifest.xml")).ok()?;
@@ -296,7 +281,6 @@ mod imp {
         Some(t[..t.find('"')?].to_string())
     }
 
-    /// Логотип в пакете лежит с суффиксами масштаба: icon.targetsize-48.png, icon.scale-200.png…
     fn find_logo(root: &std::path::Path, rel: &str) -> Option<std::path::PathBuf> {
         let p = root.join(rel.replace('/', "\\"));
         if p.exists() {
@@ -310,7 +294,6 @@ mod imp {
             if !n.starts_with(&(stem.clone() + ".")) || !n.ends_with(".png") {
                 continue;
             }
-            // Чем ближе к 64 px и без «unplated»-подложки, тем лучше.
             let score = if n.contains("targetsize-64") { 0 } else if n.contains("targetsize-48") { 1 } else if n.contains("scale-200") { 2 } else if n.contains("targetsize-256") { 3 } else { 5 }
                 + if n.contains("contrast") { 10 } else { 0 };
             if best.as_ref().is_none_or(|b| score < b.0) {
@@ -320,8 +303,6 @@ mod imp {
         best.map(|b| b.1)
     }
 
-    /// AUMID программы из меню «Пуск» (shell:AppsFolder), чьё семейство пакета совпадает.
-    /// Нужен, когда у пакета Application Id не «App» или манифест не прочитался.
     pub fn apps_folder_find(family: &str) -> Option<String> {
         use windows::Win32::System::Com::CoTaskMemFree;
         use windows::Win32::UI::Shell::{BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, SHGetKnownFolderItem, KF_FLAG_DEFAULT, SIGDN_PARENTRELATIVEPARSING};
@@ -348,8 +329,6 @@ mod imp {
         }
     }
 
-    /// Иконка программы для дока: AUMID окна → пакет Store → иконка из exe → оболочка Windows → иконка самого окна.
-    /// В `steps` пишется, что пробовали и что вышло, — это уходит в лог, если ничего не нашлось.
     pub fn app_icon_rgba_steps(path: &str, hwnd: Option<isize>, aumid: Option<&str>, size: i32, steps: &mut Vec<String>) -> Option<(u32, u32, Vec<u8>)> {
         let mut aumid = aumid.map(|s| s.to_string());
         if aumid.is_none() {
@@ -401,7 +380,6 @@ mod imp {
                     }
                 }
                 None => {
-                    // Манифест не прочитался: семейство всё равно можно собрать из имени папки.
                     steps.push("AppxManifest.xml не прочитан".into());
                     if let Some(family) = package_family(path) {
                         let found = apps_folder_find(&family);
@@ -434,7 +412,6 @@ mod imp {
         app_icon_rgba_steps(path, hwnd, aumid, size, &mut vec![])
     }
 
-    /// Семейство пакета из пути вида …\WindowsApps\Имя_Версия_Платформа__ИдИздателя\…
     fn package_family(exe: &str) -> Option<String> {
         let lower = exe.to_lowercase();
         let i = lower.find("\\windowsapps\\")?;
@@ -480,7 +457,6 @@ mod imp {
         }
     }
 
-    /// Окна панели задач: основная (Shell_TrayWnd) и на других мониторах (Shell_SecondaryTrayWnd).
     fn taskbars() -> Vec<HWND> {
         unsafe extern "system" fn proc(h: HWND, lp: LPARAM) -> BOOL {
             unsafe {
@@ -505,7 +481,7 @@ mod imp {
             let tray = FindWindowW(windows::core::w!("Shell_TrayWnd"), PCWSTR::null()).unwrap_or_default();
             let mut abd = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, hWnd: tray, ..Default::default() };
             let prev = SHAppBarMessage(ABM_GETSTATE, &mut abd) as u32;
-            let was = prev & 0x1 != 0; // ABS_AUTOHIDE
+            let was = prev & 0x1 != 0;
             let mut abd = APPBARDATA {
                 cbSize: std::mem::size_of::<APPBARDATA>() as u32,
                 hWnd: tray,
@@ -517,7 +493,6 @@ mod imp {
         }
     }
 
-    /// Прямоугольники монитора и рабочей области для окна.
     fn monitor_of(h: HWND) -> Option<(RECT, RECT)> {
         use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
         unsafe {
@@ -527,10 +502,6 @@ mod imp {
         }
     }
 
-    /// Прячет панель задач на всех мониторах. Стабильный способ: включаем штатное автоскрытие Windows
-    /// (тогда Windows сама отдаёт всё место окнам, ничего не надо подстраивать), а сами окна панелей
-    /// держим видимыми, но пустыми и прозрачными, чтобы панель не выезжала при наведении снизу.
-    /// Возвращает, было ли автоскрытие включено до нас (его вернём при выходе).
     pub fn taskbar_hide() -> bool {
         let was = autohide_on();
         if !was {
@@ -561,7 +532,6 @@ mod imp {
         }
     }
 
-    /// Хотим ли мы сейчас держать панель задач спрятанной.
     static HIDE_WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     static GUARD_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -576,7 +546,6 @@ mod imp {
         monitor_of(h).map(|(m, _)| format!("монитор {}x{} в {},{}", m.right - m.left, m.bottom - m.top, m.left, m.top)).unwrap_or_default()
     }
 
-    /// Панели, которые не прячем, а делаем невидимыми (вторая — всегда, основная — если Проводник с нами спорит).
     static CLOAKED: std::sync::LazyLock<parking_lot::Mutex<std::collections::HashSet<isize>>> = std::sync::LazyLock::new(Default::default);
 
     fn is_secondary(h: HWND) -> bool {
@@ -585,9 +554,6 @@ mod imp {
         String::from_utf16_lossy(&buf[..n.max(0) as usize]) == "Shell_SecondaryTrayWnd"
     }
 
-    /// Панель на втором мониторе Проводник показывает снова и снова, когда курсор на другом
-    /// мониторе, поэтому её не прячем, а делаем пустой формы: окно «видно» (Проводнику не с чем
-    /// спорить, мигания нет), но не рисуется и пропускает клики.
     fn cloak_secondary(h: HWND) {
         use windows::Win32::Graphics::Gdi::{CreateRectRgn, GetWindowRgn, SetWindowRgn, NULLREGION};
         unsafe {
@@ -595,12 +561,9 @@ mod imp {
             let kind = GetWindowRgn(h, probe);
             let _ = DeleteObject(HGDIOBJ(probe.0));
             if kind != NULLREGION {
-                // При успехе система сама владеет областью.
                 let ok = SetWindowRgn(h, Some(CreateRectRgn(0, 0, 0, 0)), true);
                 tracing::info!("панель задач {:?} ({}): делаю невидимой, без скрытия окна — {}", h.0, monitor_name(h), if ok != 0 { "готово" } else { "не вышло" });
             }
-            // Вдобавок полная прозрачность: на Windows 11 содержимое панели рисует композитор,
-            // и одной формы окна может не хватить.
             let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
             if ex & WS_EX_LAYERED.0 as isize == 0 {
                 SetWindowLongPtrW(h, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as isize);
@@ -629,7 +592,6 @@ mod imp {
         }
     }
 
-    /// Что сейчас со второй панелью: видимость, стили, прозрачность, форма, место.
     fn secondary_state(h: HWND) -> String {
         use windows::Win32::Graphics::Gdi::{CreateRectRgn, GetWindowRgn};
         unsafe {
@@ -662,8 +624,6 @@ mod imp {
 
     const ADV_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
 
-    /// Настройка Windows «Показывать панель задач на всех дисплеях» (HKCU, MMTaskbarEnabled).
-    /// None — значения нет (Windows тогда считает, что включено).
     pub fn mm_taskbar_get() -> Option<u32> {
         use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
         let mut v = 0u32;
@@ -680,7 +640,6 @@ mod imp {
                 None => RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(ADV_KEY), &HSTRING::from("MMTaskbarEnabled")),
             }
         };
-        // Сообщаем Проводнику, что настройки панели поменялись.
         let name = HSTRING::from("TraySettings");
         unsafe {
             let _ = SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, WPARAM(0), LPARAM(name.as_ptr() as isize), SMTO_ABORTIFHUNG, 3000, None);
@@ -696,7 +655,6 @@ mod imp {
         taskbars().into_iter().any(is_secondary)
     }
 
-    /// Перезапуск Проводника — только по кнопке. Если Windows сама его не поднимет, запускаем.
     pub fn restart_explorer() {
         use std::os::windows::process::CommandExt;
         const NO_WINDOW: u32 = 0x0800_0000;
@@ -713,8 +671,6 @@ mod imp {
     static SEC_LAST: std::sync::LazyLock<parking_lot::Mutex<(std::collections::HashMap<isize, String>, u64, u32)>> =
         std::sync::LazyLock::new(Default::default);
 
-    /// Вызывается часто, пока панель спрятана: пишет в лог каждое изменение второй панели
-    /// (не больше 60 строк в минуту) и сразу снова делает её невидимой.
     pub fn watch_secondary() {
         if !HIDE_WANTED.load(std::sync::atomic::Ordering::SeqCst) {
             return;
@@ -742,14 +698,11 @@ mod imp {
         }
     }
 
-    /// Проводник показал панель — снова делаем её невидимой (окно не прячем, спорить не о чем).
     fn hide_one(h: HWND) {
         CLOAKED.lock().insert(h.0 as isize);
         cloak_secondary(h);
     }
 
-    /// Ловим момент, когда Проводник показывает панель (на любом мониторе), и сразу прячем её снова —
-    /// без мигания и без слепого таймера.
     fn taskbar_guard_start() {
         use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
         if GUARD_ON.swap(true, std::sync::atomic::Ordering::SeqCst) {
@@ -769,7 +722,6 @@ mod imp {
         std::thread::Builder::new()
             .name("taskbar-guard".into())
             .spawn(|| unsafe {
-                // EVENT_OBJECT_SHOW = 0x8002, вне процесса, без событий нашего процесса.
                 let hook = SetWinEventHook(0x8002, 0x8002, None, Some(on_show), 0, 0, 0x0000 | 0x0002);
                 if hook.is_invalid() {
                     tracing::warn!("не удалось следить за панелью задач, остаётся проверка по таймеру");
@@ -788,7 +740,6 @@ mod imp {
     fn reassert_taskbar_hidden_now() {
         HIDE_WANTED.store(true, std::sync::atomic::Ordering::SeqCst);
         taskbar_guard_start();
-        // Автоскрытие могли выключить в параметрах или Проводник перезапустился — включаем снова (не чаще раза в 10 с).
         static LAST_AH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         if !autohide_on() && now_ms() - LAST_AH.load(std::sync::atomic::Ordering::SeqCst) > 10_000 {
             LAST_AH.store(now_ms(), std::sync::atomic::Ordering::SeqCst);
@@ -801,7 +752,6 @@ mod imp {
         }
     }
 
-    /// Возвращает панель задач как была: показывает окна и снова оставляет под ними место.
     pub fn taskbar_show(prev_autohide: bool) {
         HIDE_WANTED.store(false, std::sync::atomic::Ordering::SeqCst);
         PEEK_UNTIL.store(0, std::sync::atomic::Ordering::SeqCst);
@@ -812,8 +762,6 @@ mod imp {
                 let _ = ShowWindow(h, SW_SHOWNA);
             }
         }
-        // Выключенное автоскрытие Windows сама снова отводит место под панель. Если автоскрытие уже
-        // выключено (старая сборка упала), щёлкаем его туда-обратно, чтобы Windows пересчитала место.
         if !prev_autohide && !autohide_on() {
             set_autohide(true);
             std::thread::sleep(std::time::Duration::from_millis(300));
@@ -831,7 +779,6 @@ mod imp {
         PEEK_UNTIL.load(std::sync::atomic::Ordering::SeqCst) > 0
     }
 
-    /// Показать настоящую панель задач на время (для трея). Прячется снова, когда фокус уходит с неё.
     pub fn taskbar_peek() {
         PEEK_UNTIL.store(now_ms() + 4000, std::sync::atomic::Ordering::SeqCst);
         for h in taskbars() {
@@ -842,7 +789,6 @@ mod imp {
         }
     }
 
-    /// Фокус сейчас на панели задач или её всплывающих окнах (скрытые значки, меню значка).
     fn focus_on_taskbar() -> bool {
         unsafe {
             let fg = GetForegroundWindow();
@@ -860,7 +806,6 @@ mod imp {
         }
     }
 
-    /// Проводник иногда снова показывает панель (клавиша Win, перезапуск explorer) — прячем ещё раз.
     pub fn reassert_taskbar_hidden() {
         let ord = std::sync::atomic::Ordering::SeqCst;
         if PEEK_UNTIL.load(ord) > 0 {
@@ -875,8 +820,6 @@ mod imp {
         reassert_taskbar_hidden_now();
     }
 
-
-    /// Прямоугольник активного окна (не нашего и не рабочего стола), если оно развёрнуто или видно.
     pub fn foreground_rect() -> Option<WinRect> {
         unsafe {
             let h = GetForegroundWindow();
@@ -892,7 +835,6 @@ mod imp {
         }
     }
 
-    /// Прямоугольники видимых окон приложений (для «полов» маскота и паузы обоев).
     pub fn window_rects() -> Vec<(isize, WinRect)> {
         let mut hs: Vec<HWND> = vec![];
         unsafe {
@@ -1007,7 +949,6 @@ static ICON_CACHE: std::sync::LazyLock<parking_lot::Mutex<std::collections::Hash
 
 fn cached(key: String, f: impl FnOnce() -> Option<String>) -> Option<String> {
     if let Some((v, at)) = ICON_CACHE.lock().get(&key) {
-        // Неудачу помним недолго: программа могла ещё не открыть окно, а файл — освободиться.
         if v.is_some() || at.elapsed().as_secs() < 60 {
             return v.clone();
         }
@@ -1017,17 +958,14 @@ fn cached(key: String, f: impl FnOnce() -> Option<String>) -> Option<String> {
     v
 }
 
-/// Иконка файла или программы как data:URL (с кэшем).
 pub fn icon_data_url(path: &str) -> Option<String> {
     cached(path.to_lowercase(), || icon_rgba(path, 64).and_then(|(w, h, px)| rgba_to_data_url(w, h, &px)))
 }
 
-/// Иконка программы для дока с запасными путями (см. app_icon_rgba).
 pub fn app_icon_data_url(path: &str, hwnd: Option<isize>, aumid: Option<&str>) -> Option<String> {
     let key = format!("app|{}|{}", path.to_lowercase(), aumid.unwrap_or(""));
     cached(key, || {
         let (p, a) = (path.to_string(), aumid.map(|s| s.to_string()));
-        // Оболочка Windows надёжнее всего отдаёт картинки в отдельном потоке STA.
         let (r, steps) = on_icon_thread(move || {
             let mut steps = vec![];
             let r = app_icon_rgba_steps(&p, hwnd, a.as_deref(), 64, &mut steps);

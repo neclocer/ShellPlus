@@ -1,10 +1,3 @@
-//! Системная зона дока (когда панель задач Windows спрятана): «Пуск», язык ввода,
-//! громкость, сеть, часы и доступ к настоящему трею.
-//!
-//! Трей: значки других программ в Windows 11 рисуются внутри панели задач (XAML),
-//! и прочитать их снаружи надёжно нельзя, а подменять хост трея опасно. Поэтому кнопка
-//! трея на время показывает настоящую панель задач и ставит фокус на её значки (Win+B),
-//! а когда ушёл оттуда — панель снова прячется.
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
@@ -32,14 +25,12 @@ pub async fn sys_toggle_mute() -> R<()> {
     tauri::async_runtime::spawn_blocking(imp::toggle_mute).await.map_err(|e| e.to_string())?
 }
 
-/// Следующая раскладка в окне, где пользователь печатал до клика по доку.
 #[tauri::command]
 pub async fn sys_lang_next(app: AppHandle) -> R<()> {
     let prev = app.state::<crate::AppState>().prev_foreground.load(std::sync::atomic::Ordering::SeqCst);
     imp::lang_next(prev)
 }
 
-/// Открыть настоящее меню «Пуск» Windows.
 #[tauri::command]
 pub async fn sys_start() -> R<()> {
     crate::system::imp::send_combo(&[0x5B])
@@ -60,12 +51,10 @@ pub async fn sys_open(kind: String) -> R<()> {
     crate::system::imp::shell_execute(target, "", "open", "", true)
 }
 
-/// Показать настоящий трей Windows на время.
 #[tauri::command]
 pub async fn sys_tray() -> R<()> {
     crate::winutil::taskbar_peek();
     std::thread::sleep(std::time::Duration::from_millis(150));
-    // Win+B ставит фокус на кнопку «Показать скрытые значки», Enter открывает их список.
     crate::system::imp::send_combo(&[0x5B, 0x42])?;
     std::thread::sleep(std::time::Duration::from_millis(200));
     crate::system::imp::send_combo(&[0x0D])
@@ -166,7 +155,6 @@ mod imp {
             if h.0.is_null() {
                 return Err("нет окна, в котором сменить язык".into());
             }
-            // WM_INPUTLANGCHANGEREQUEST с HKL_NEXT.
             PostMessageW(Some(h), 0x0050, WPARAM(0), LPARAM(1)).map_err(|e| e.to_string())
         }
     }

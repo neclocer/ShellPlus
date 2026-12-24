@@ -1,5 +1,3 @@
-// Живые обои за иконками: видео, картинка, шейдер или своя веб-страница.
-// На паузе (игра, стол закрыт окном, батарея) ничего не рисуется.
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { api, inTauri, on } from "../lib/ipc";
@@ -111,7 +109,6 @@ function ShaderCanvas({ src, fps, paused }: { src: string; fps: number; paused: 
     if (!c || paused) return;
     const gl = c.getContext("webgl", { antialias: false, powerPreference: "low-power" });
     if (!gl) return;
-    // Рисуем в половинном разрешении — для плавных шейдеров разницы не видно, а нагрузка вчетверо ниже.
     const scale = 0.5;
     const resize = () => {
       c.width = Math.round(innerWidth * scale);

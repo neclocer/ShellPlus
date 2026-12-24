@@ -1,4 +1,3 @@
-//! Сеть: текст песен (LRCLIB) и погода (Open-Meteo). Оба сервиса без ключей.
 
 use crate::config::data_dir;
 use serde::{Deserialize, Serialize};
@@ -14,8 +13,6 @@ pub fn client() -> reqwest::Client {
         .expect("http client")
 }
 
-// ---------------- Тексты песен ----------------
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LyricLine {
     pub t: i64,
@@ -27,11 +24,9 @@ pub struct Lyrics {
     pub synced: Vec<LyricLine>,
     pub plain: Option<String>,
     pub found: bool,
-    /// Когда записано в кэш (unix, с) — пустой результат перепроверяем через 3 дня.
     pub cached_at: i64,
 }
 
-/// Разбирает LRC: строки вида `[01:23.45] текст`, допускает несколько меток на строке.
 pub fn parse_lrc(text: &str) -> Vec<LyricLine> {
     let mut out = vec![];
     for line in text.lines() {
@@ -76,7 +71,6 @@ fn lyrics_from_json(v: &Value) -> Lyrics {
     Lyrics { found: !synced.is_empty() || plain.is_some(), synced, plain, cached_at: unix_s() }
 }
 
-/// Убирает из названия «(Remastered 2011)», «- Live» и т.п., чтобы лучше находилось.
 fn clean_title(t: &str) -> String {
     let mut s = t.to_string();
     for (open, close) in [('(', ')'), ('[', ']')] {
@@ -94,7 +88,6 @@ fn clean_title(t: &str) -> String {
     s.trim().to_string()
 }
 
-/// GET с повтором: при сетевой ошибке ещё две попытки с паузой. Ok(None) — сервер ответил «нет».
 async fn get_json(c: &reqwest::Client, url: &str, q: &[(&str, String)], net_err: &mut bool) -> Option<Value> {
     for attempt in 0..3 {
         if attempt > 0 {
@@ -116,7 +109,6 @@ async fn get_json(c: &reqwest::Client, url: &str, q: &[(&str, String)], net_err:
 }
 
 pub async fn lyrics(title: &str, artist: &str, album: &str, duration_ms: i64) -> Result<Lyrics, String> {
-    // Без исполнителя это обычно заголовок вкладки браузера, а не песня — не ищем.
     if artist.trim().is_empty() {
         return Ok(Lyrics { cached_at: unix_s(), ..Default::default() });
     }
@@ -124,7 +116,6 @@ pub async fn lyrics(title: &str, artist: &str, album: &str, duration_ms: i64) ->
     let path = cache_path(&key);
     if let Ok(text) = tokio::fs::read_to_string(&path).await {
         if let Ok(l) = serde_json::from_str::<Lyrics>(&text) {
-            // «Не найдено» помним только 6 часов: текст могли добавить на LRCLIB.
             if l.found || unix_s() - l.cached_at < 6 * 3600 {
                 return Ok(l);
             }
@@ -136,7 +127,6 @@ pub async fn lyrics(title: &str, artist: &str, album: &str, duration_ms: i64) ->
     let mut result = Lyrics { cached_at: unix_s(), ..Default::default() };
 
     let mut net_err = false;
-    // 1) точный запрос по названию, исполнителю, альбому и длительности
     let mut q: Vec<(&str, String)> = vec![("track_name", title_c.clone()), ("artist_name", artist.to_string())];
     if !album.is_empty() {
         q.push(("album_name", album.to_string()));
@@ -148,7 +138,6 @@ pub async fn lyrics(title: &str, artist: &str, album: &str, duration_ms: i64) ->
         result = lyrics_from_json(&v);
     }
     let has = |v: &Value, k: &str| v.get(k).and_then(|s| s.as_str()).is_some_and(|s| !s.trim().is_empty());
-    // 2) поиск, берём ближайший по длительности, синхронный в приоритете
     if !result.found {
         let q = [("track_name", title_c.clone()), ("artist_name", artist.to_string())];
         if let Some(Value::Array(arr)) = get_json(&c, "https://lrclib.net/api/search", &q, &mut net_err).await {
@@ -167,8 +156,6 @@ pub async fn lyrics(title: &str, artist: &str, album: &str, duration_ms: i64) ->
             }
         }
     }
-    // 3) общий поиск «исполнитель название»: помогает, когда плеер пишет нескольких
-    //    исполнителей через запятую или добавляет лишнее к названию.
     if !result.found {
         let main_artist = artist.split([',', '&', ';']).next().unwrap_or(artist).trim().to_string();
         let title_short = title_c.split(" - ").next().unwrap_or(&title_c).trim().to_string();
@@ -188,11 +175,9 @@ pub async fn lyrics(title: &str, artist: &str, album: &str, duration_ms: i64) ->
             }
         }
     }
-    // Сетевая ошибка — это не «текста нет»: не запоминаем, в следующий раз спросим снова.
     if !result.found && net_err {
         return Err("LRCLIB не отвечает".into());
     }
-    // Пока плеер не сообщил длительность, «не найдено» не запоминаем.
     if !result.found && dur == 0 {
         return Ok(result);
     }
@@ -204,8 +189,6 @@ pub async fn lyrics(title: &str, artist: &str, album: &str, duration_ms: i64) ->
     }
     Ok(result)
 }
-
-// ---------------- Погода ----------------
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Weather {
@@ -286,7 +269,6 @@ pub fn parse_weather(v: &Value, city: &str) -> Weather {
     if let (Some(times), Some(temps), Some(codes)) =
         (v["hourly"]["time"].as_array(), v["hourly"]["temperature_2m"].as_array(), v["hourly"]["weather_code"].as_array())
     {
-        // Начинаем с текущего часа.
         let hour_prefix = now_time.get(..13).unwrap_or("");
         let start = times.iter().position(|t| t.as_str().map(|s| s.starts_with(hour_prefix)).unwrap_or(false)).unwrap_or(0);
         for i in start..(start + 24).min(times.len()) {
@@ -322,7 +304,6 @@ pub fn parse_weather(v: &Value, city: &str) -> Weather {
         wind: f(&cur["wind_speed_10m"]),
         wind_dir: f(&cur["wind_direction_10m"]),
         humidity: f(&cur["relative_humidity_2m"]),
-        // гПа → мм рт. ст.
         pressure: (f(&cur["surface_pressure"]) * 0.750_062).round(),
         hourly,
         daily,

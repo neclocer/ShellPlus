@@ -1,4 +1,3 @@
-//! Команды окон для серверов: терминал, файлы, пароли.
 
 use crate::{secrets, ssh, AppState};
 use serde_json::{json, Value};
@@ -118,7 +117,6 @@ pub async fn server_status(app: AppHandle, id: String) -> R<Value> {
     ssh::status(&app, &id).await
 }
 
-/// Сбросить соединения (например, после смены пароля).
 #[tauri::command]
 pub async fn servers_reset(app: AppHandle) -> R<()> {
     app.state::<AppState>().ext.ssh.reset().await;

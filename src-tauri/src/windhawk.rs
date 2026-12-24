@@ -1,7 +1,3 @@
-//! Связка с Windhawk (https://windhawk.net), отдельной программой с открытым кодом (GPL-3.0),
-//! которая делает глубокие моды в саму Windows. ShellPlus её НЕ встраивает и чужой код никуда
-//! не внедряет: мы только находим установленный Windhawk, читаем список его модов и даём открыть
-//! его интерфейс. Включение и выключение мода делается в самом Windhawk, где это безопасно.
 
 use serde::Serialize;
 use serde_json::Value;
@@ -22,7 +18,6 @@ pub struct WindhawkMod {
     pub description: String,
     pub version: String,
     pub author: String,
-    /// true/false если удалось прочитать, иначе None (управляется в самом Windhawk).
     pub enabled: Option<bool>,
 }
 
@@ -54,7 +49,6 @@ mod imp {
         (r == ERROR_SUCCESS).then_some(v)
     }
 
-    /// Папка установки Windhawk: из реестра или из обычных мест.
     fn install_dir() -> Option<PathBuf> {
         for (root, key) in [
             (HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Windhawk"),
@@ -90,7 +84,6 @@ mod imp {
         }
     }
 
-    /// Шапка мода Windhawk (// ==WindhawkMod==) из исходника.
     fn parse_wh_header(src: &str) -> std::collections::HashMap<String, String> {
         use std::collections::HashMap;
         let mut f = HashMap::new();
@@ -118,10 +111,8 @@ mod imp {
         f
     }
 
-    /// Включён ли мод, по реестру Windhawk. None — не удалось прочитать.
     fn mod_enabled(id: &str) -> Option<bool> {
         let key = format!("SOFTWARE\\Windhawk\\Engine\\ModsWritable\\{id}");
-        // В разных версиях поле называется по-разному; читаем что есть, иначе не знаем.
         if let Some(d) = reg_dword(HKEY_CURRENT_USER, &key, "Disabled") {
             return Some(d == 0);
         }
@@ -132,14 +123,12 @@ mod imp {
         let Some(dir) = install_dir() else { return vec![] };
         let mut out = vec![];
         let mut seen = std::collections::HashSet::new();
-        // Исходники модов лежат в нескольких папках: установленные и авторские.
         for sub in ["ModsSource", "ModsWritable", "Mods"] {
             let d = dir.join(sub);
             let Ok(rd) = std::fs::read_dir(&d) else { continue };
             for e in rd.flatten() {
                 let p = e.path();
                 let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
-                // Файлы вида <id>.wh.cpp
                 let Some(id) = name.strip_suffix(".wh.cpp") else { continue };
                 if !seen.insert(id.to_string()) {
                     continue;
@@ -160,7 +149,6 @@ mod imp {
         out
     }
 
-    /// Открыть интерфейс Windhawk (в нём пользователь включает и выключает моды).
     pub fn open() -> Result<(), String> {
         let st = status();
         if st.exe.is_empty() {
@@ -201,7 +189,6 @@ pub async fn windhawk_open() -> R<()> {
     imp::open()
 }
 
-/// Открыть сайт Windhawk, чтобы его поставить.
 #[tauri::command]
 pub async fn windhawk_site() -> R<()> {
     #[cfg(windows)]

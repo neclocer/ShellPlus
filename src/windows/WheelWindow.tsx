@@ -1,5 +1,3 @@
-// Окно колеса: живёт скрытым, по хоткею ядро ставит его центром у курсора и показывает.
-// Выбор — движением мыши к сектору и отпусканием клавиши, или кликом. Esc закрывает.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hitTest, RadialWheel } from "../components/RadialWheel";
 import { api, on } from "../lib/ipc";
@@ -58,11 +56,9 @@ export default function WheelWindow() {
     api.wheelRun(item.action).catch(() => {});
   };
 
-  /** Клавишу хоткея отпустили: выполняем то, на что смотрит мышь. */
   const release = () => {
     const { open, hover, openSub } = stateRef.current;
     if (!open) return;
-    // Быстрое нажатие-отпускание без движения — колесо остаётся открытым для клика.
     if (hover.ring === 0 && Date.now() - open.at < 350) return;
     const items = open.wheel.items;
     if (hover.ring === 1) {
@@ -83,7 +79,6 @@ export default function WheelWindow() {
       if (h.ring === 1) {
         const it = open.wheel.items[h.index];
         if (it?.action.type === "submenu") {
-          // Подменю раскрывается, если задержаться на секторе.
           subTimer.current = window.setTimeout(() => setOpenSub(h.index), 160);
         } else if (openSub !== null && h.index !== openSub) {
           subTimer.current = window.setTimeout(() => setOpenSub(null), 220);
@@ -110,7 +105,6 @@ export default function WheelWindow() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
-      // Цифры 1–9 выбирают сектор первого кольца.
       const n = parseInt(e.key, 10);
       if (open && n >= 1 && n <= 9) {
         const it = open.wheel.items[n - 1];
@@ -124,7 +118,6 @@ export default function WheelWindow() {
   }, [open, close]);
 
   if (!open) return null;
-  // Колесо, привязанное к ещё не загруженной версии — берём свежую.
   const wheel = wheels.find((w) => w.id === open.wheel.id) ?? open.wheel;
   return (
     <div className="wheel-stage" onPointerMove={onMove} onClick={onClick} onContextMenu={(e) => (e.preventDefault(), close())} style={{ position: "fixed", inset: 0, cursor: "default" }}>

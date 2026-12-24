@@ -1,12 +1,3 @@
-//! Проверка обновлений. ShellPlus смотрит манифест по адресу из настроек (general.update_url),
-//! сравнивает версию и, если есть новее, сообщает и даёт открыть страницу загрузки. Сам ничего
-//! не скачивает и не запускает: установку делает пользователь. Так безопаснее, и работает это
-//! и с GitHub Releases, и с любым своим хостингом.
-//!
-//! Манифест — простой JSON:
-//! ```json
-//! { "version": "0.2.0", "url": "https://.../ShellPlus-0.2.0.zip", "notes": "что нового", "sha256": "" }
-//! ```
 
 use serde::Serialize;
 use serde_json::Value;
@@ -19,13 +10,11 @@ pub struct UpdateInfo {
     pub newer: bool,
     pub url: String,
     pub notes: String,
-    /// Что пошло не так при проверке, если проверка не удалась.
     pub error: String,
 }
 
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
-/// Сравнение версий вида 1.2.3: новее ли b, чем a.
 fn is_newer(a: &str, b: &str) -> bool {
     let parse = |s: &str| -> Vec<u64> {
         s.trim().trim_start_matches('v').split('.').map(|p| p.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0)).collect()
@@ -71,7 +60,6 @@ async fn fetch(url: &str) -> Result<UpdateInfo, String> {
     })
 }
 
-/// Проверить обновления по запросу (кнопка в настройках).
 #[tauri::command]
 pub async fn update_check(app: AppHandle) -> UpdateInfo {
     let url = update_url(&app);
@@ -81,7 +69,6 @@ pub async fn update_check(app: AppHandle) -> UpdateInfo {
     }
 }
 
-/// Открыть страницу загрузки в браузере. Адрес — из манифеста (https), ничего не запускаем сами.
 #[tauri::command]
 pub async fn update_open(url: String) -> Result<(), String> {
     if !url.starts_with("https://") {
@@ -90,7 +77,6 @@ pub async fn update_open(url: String) -> Result<(), String> {
     crate::system::imp::shell_execute(&url, "", "open", "", true)
 }
 
-/// Фоновая проверка при запуске, если включено в настройках. Нашла новее — сообщает на острове.
 pub fn check_on_start(app: &AppHandle) {
     let on = app.state::<crate::AppState>().config.read().get("general", "auto_update_check").as_bool().unwrap_or(true);
     if !on {

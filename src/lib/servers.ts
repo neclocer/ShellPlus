@@ -1,4 +1,3 @@
-// Серверы: вызовы ядра и общий диалог проверки ключа сервера.
 import { create } from "zustand";
 import { invoke } from "./ipc";
 
@@ -40,8 +39,6 @@ export const srv = {
   reset: () => invoke<void>("servers_reset"),
 };
 
-// ---------- Проверка ключа сервера ----------
-
 interface HostKeyAsk {
   server: string;
   kind: "unknown" | "changed";
@@ -52,10 +49,6 @@ interface HostKeyAsk {
 
 export const useHostKey = create<{ ask: HostKeyAsk | null }>(() => ({ ask: null }));
 
-/**
- * Выполняет операцию с сервером. Если сервер новый — показывает отпечаток ключа и после
- * подтверждения повторяет операцию. Если ключ сменился — предупреждает.
- */
 export async function withHostKey<T>(serverId: string, serverName: string, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();

@@ -1,6 +1,3 @@
-//! Колёса: каждое колесо — отдельный JSON-файл `<id>.wheel` в папке wheels.
-//! Схему колеса знает интерфейс, ядру нужны только id, хоткей и привязка к программам,
-//! поэтому файл хранится как есть и неизвестные поля не теряются.
 
 use crate::config::{wheels_dir, write_atomic};
 use serde_json::{json, Value};
@@ -39,7 +36,6 @@ pub fn path_for(id: &str) -> std::path::PathBuf {
     wheels_dir().join(format!("{}.wheel", sanitize_id(id)))
 }
 
-/// Проверяет и чинит колесо: id, версия, обязательные поля.
 pub fn normalize(mut w: Value) -> Result<Value, String> {
     let obj = w.as_object_mut().ok_or("Файл колеса должен быть объектом JSON")?;
     let version = obj.get("version").and_then(|v| v.as_i64()).unwrap_or(WHEEL_VERSION);
@@ -115,13 +111,11 @@ pub fn delete(id: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Импорт: если колесо с таким id уже есть, получает новый id.
 pub fn import_value(w: Value) -> Result<Value, String> {
     let mut w = normalize(w)?;
     let id = w["id"].as_str().unwrap_or("").to_string();
     if path_for(&id).exists() {
         w["id"] = json!(new_id());
-        // Хоткей импортированного колеса может совпасть с существующим — оставляем пустым.
         w["hotkey"] = json!("");
     }
     save(w)

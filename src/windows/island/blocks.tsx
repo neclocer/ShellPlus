@@ -1,4 +1,3 @@
-// Блоки «Главной» острова. Пользователь сам решает, какие показывать и где.
 import { motion } from "framer-motion";
 import { useEffect, useState, type ReactNode } from "react";
 import { Icon, L } from "../../components/Icon";
@@ -132,7 +131,6 @@ function TimerBlock() {
   );
 }
 
-/** Кнопка с подтверждением вторым нажатием (выключение, перезагрузка). */
 function ConfirmButton({ icon, title, onConfirm }: { icon: string; title: string; onConfirm: () => void }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {

@@ -1,4 +1,3 @@
-// Вкладка «Серверы» острова: состояние серверов и быстрые кнопки.
 import { useEffect, useState } from "react";
 import { L } from "../../components/Icon";
 import { api } from "../../lib/ipc";

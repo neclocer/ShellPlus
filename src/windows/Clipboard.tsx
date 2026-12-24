@@ -1,4 +1,3 @@
-// История буфера обмена: всплывает у курсора по Alt+V. Enter — вставить, ↑↓ — выбор.
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";

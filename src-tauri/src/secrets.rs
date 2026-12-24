@@ -1,5 +1,3 @@
-//! Пароли и фразы ключей — в Диспетчере учётных данных Windows.
-//! В конфиге хранится только имя записи (`ShellPlus:server:<id>`).
 
 pub fn target(id: &str) -> String {
     format!("ShellPlus:server:{id}")
@@ -52,7 +50,6 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    // Для разработки на других ОС: только в памяти процесса.
     use std::collections::HashMap;
     use std::sync::Mutex;
     static STORE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);

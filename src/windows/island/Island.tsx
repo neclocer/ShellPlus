@@ -1,4 +1,3 @@
-// Остров: капля сверху экрана. При наведении растекается в панель, события показывает карточкой.
 import { AnimatePresence, motion } from "framer-motion";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { L } from "../../components/Icon";
@@ -53,7 +52,6 @@ export default function Island() {
     startStore({ media: true, weather: true }).then(() => api.windowReady());
   }, []);
 
-  // ----- Карточки событий -----
   const cardRef = useRef<Card | null>(null);
   const showNext = () => {
     const next = queue.current.shift() ?? null;
@@ -101,7 +99,6 @@ export default function Island() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Смена трека → карточка.
   const lastTrack = useRef<string | null>(null);
   useEffect(() => {
     if (!media?.available) return;
@@ -112,7 +109,6 @@ export default function Island() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [media?.track_key]);
 
-  // Конец таймера.
   useFrame(!!timer.endAt, 2);
   useEffect(() => {
     if (timer.endAt && timerLeft(timer) <= 0) {
@@ -125,7 +121,6 @@ export default function Island() {
 
   useHitRects([islandRef], 6);
 
-  // ----- Уступить место (Ctrl или развёрнутое окно под островом) -----
   const [yielding, setYielding] = useState(false);
   const [peek, setPeek] = useState(false);
   useEffect(() => {
@@ -142,7 +137,6 @@ export default function Island() {
       un2.then((f) => f());
     };
   }, []);
-  // Клик по выглянувшему язычку: раскрываем остров с меню.
   const openFromPeek = () => {
     if (!yielding) return;
     setPeek(false);
@@ -154,7 +148,6 @@ export default function Island() {
     if (inTauri) invoke("island_set_open", { open: expanded }).catch(() => {});
   }, [expanded]);
 
-  // ----- Перетаскивание: зажать на свёрнутом острове (или с Alt на раскрытом) и потянуть -----
   const drag = useRef<{ x: number; y: number; started: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   const onPointerDown = (e: React.PointerEvent) => {
@@ -179,10 +172,8 @@ export default function Island() {
     return () => window.removeEventListener("pointerup", up);
   }, []);
 
-  // ----- Наведение -----
   const delay = config?.island.collapse_delay_ms ?? 400;
   const onEnter = () => {
-    // Уступивший остров раскрывается только по клику по язычку, не от наведения.
     if (yielding) return;
     if (dragging || drag.current) return setHover(true);
     setHover(true);

@@ -1,5 +1,3 @@
-// Обёртки над вызовами ядра. Вне Tauri (обычный браузер, vite dev) возвращают
-// демо-данные, чтобы интерфейс можно было смотреть и править без Windows.
 
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -96,7 +94,6 @@ export interface UpdateInfo {
   error: string;
 }
 
-/** Ошибки интерфейса пишем в лог ядра, чтобы их было видно в файле логов. */
 export function installErrorLogging() {
   window.addEventListener("error", (e) => {
     api.log("error", `${e.message} @ ${e.filename}:${e.lineno}`).catch(() => {});

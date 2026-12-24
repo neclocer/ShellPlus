@@ -1,6 +1,3 @@
-// Свой проводник ShellPlus для дисков компьютера: вкладки, назад/вперёд, адресная строка,
-// быстрые места, список и плитки с превью, поиск, копирование/перенос/переименование,
-// удаление только в Корзину. Обычный проводник Windows не трогается.
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -146,7 +143,6 @@ export default function Explorer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Смена вкладки или «скрытых файлов» — перечитать.
   useEffect(() => {
     if (tab.path !== undefined) load(tab.path);
     setSel(new Set());
@@ -155,7 +151,6 @@ export default function Explorer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, prefs.hidden]);
 
-  // Файлы, брошенные из другой программы, копируются сюда (или в папку под курсором).
   useEffect(() => {
     if (!inTauri) return;
     const un = getCurrentWebview().onDragDropEvent((e) => {
@@ -256,7 +251,6 @@ export default function Explorer() {
     if (clip.op === "move") setClip(null);
   };
 
-  // Клавиатура.
   useEffect(() => {
     const k = (ev: KeyboardEvent) => {
       const t = ev.target as HTMLElement;
@@ -293,7 +287,6 @@ export default function Explorer() {
     setActive((a) => (a >= i && a > 0 ? a - 1 : a));
   };
 
-  // Перетаскивание внутри проводника: на папку или место слева — перенос, с Ctrl — копия.
   const dragStart = (e: Entry, ev: React.DragEvent) => {
     const paths = sel.has(e.path) ? [...sel] : [e.path];
     if (!sel.has(e.path)) setSel(new Set([e.path]));
@@ -538,7 +531,6 @@ function MItem({ icon, label, hint, danger, onClick }: { icon: string; label: st
   );
 }
 
-// Иконки по расширению берём у Windows один раз на тип, превью картинок — из ядра с кэшем.
 const iconCache = new Map<string, Promise<string | null>>();
 function fileIcon(e: Entry): Promise<string | null> {
   const key = e.is_dir ? "<dir>" : ["exe", "lnk", "ico", "url", "msi"].includes(e.ext) ? e.path : "." + e.ext;

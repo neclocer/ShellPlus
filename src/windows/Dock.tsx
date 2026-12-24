@@ -1,5 +1,3 @@
-// Док внизу экрана: закреплённые и запущенные программы, увеличение под курсором,
-// подпрыгивание при запуске, прячется, когда окно касается дока.
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type MotionValue } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -33,8 +31,6 @@ interface DockItem {
 }
 
 const iconCache = new Map<string, string | null>();
-/** Иконка программы. Для запущенной передаём окно и его AppUserModelID: так находятся иконки
- *  программ из Microsoft Store и тех, чей exe не открыть. Неудачу не запоминаем — попробуем снова. */
 function useAppIcon(path: string, hwnd?: number, aumid?: string | null) {
   const k = (path + "|" + (aumid ?? "")).toLowerCase();
   const [src, setSrc] = useState<string | null>(iconCache.get(k) ?? null);
@@ -77,7 +73,6 @@ export default function Dock() {
     };
   }, []);
 
-  // Список окон — раз в 1,5 с.
   useEffect(() => {
     if (!dock?.show_running) return setWins([]);
     const load = () => invoke<WinInfo[]>("dock_windows").then((w) => setWins(w ?? [])).catch(() => {});
@@ -102,8 +97,6 @@ export default function Dock() {
     for (const w of wins) {
       const exe = w.exe.toLowerCase();
       if (exe && used.has(exe)) continue;
-      // Приложения из Store живут в ApplicationFrameHost — их различаем по AppUserModelID.
-      // Окна, чей exe не прочитать (например, запущенные от администратора), тоже не теряем.
       const k = exe.endsWith("\\applicationframehost.exe") && w.aumid ? "aumid:" + w.aumid : exe || (w.aumid ? "aumid:" + w.aumid : "hwnd:" + w.hwnd);
       groups.set(k, [...(groups.get(k) ?? []), w]);
     }
@@ -117,8 +110,6 @@ export default function Dock() {
   const hidden = !!dock?.autohide && covered && !hover && !menu && !pop;
   useHitRects([barRef, menuRef, popRef], 6, hidden ? [[0, window.innerHeight - 6, window.innerWidth, 6]] : [], !hidden);
 
-  // Курсор ушёл из дока и меню: прячем подсказку сразу, меню — через полсекунды
-  // (чтобы его не закрывал короткий переход от иконки к меню). Esc и потеря фокуса тоже закрывают меню.
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
     let ht: ReturnType<typeof setTimeout> | undefined;
@@ -127,11 +118,9 @@ export default function Dock() {
       mouseX.set(Infinity);
       clearTimeout(t);
       clearTimeout(ht);
-      // Прячем не сразу: короткий выход курсора за край не должен дёргать док вверх-вниз.
       ht = setTimeout(() => setHover(false), 500);
       t = setTimeout(() => (setMenu(null), setPop(null)), 500);
     });
-    // Курсор у нижнего края или над полоской спрятанного дока — показать док.
     const b = on("hit://enter", () => (clearTimeout(t), clearTimeout(ht), setHover(true)));
     const c = on("dock://reveal", () => (clearTimeout(ht), setHover(true)));
     const esc = (e: KeyboardEvent) => e.key === "Escape" && (setMenu(null), setPop(null));
@@ -149,7 +138,6 @@ export default function Dock() {
     };
   }, [mouseX]);
 
-  // Файл перетащили на иконку → открыть в этой программе.
   useEffect(() => {
     if (!inTauri) return;
     const un = getCurrentWebview().onDragDropEvent((e) => {
@@ -259,7 +247,6 @@ function DockIcon({ item, size, magnify, mouseX, tip, onTip, onMenu, onReorder }
     } else if (item.windows.length === 1) {
       invoke("window_activate", { hwnd: item.windows[0].hwnd });
     } else {
-      // Несколько окон: по очереди.
       const act = item.windows.findIndex((x) => x.active);
       invoke("window_activate", { hwnd: item.windows[(act + 1) % item.windows.length].hwnd });
     }
@@ -312,8 +299,6 @@ function SpecialIcon({ kind, size, magnify, mouseX, tip, onTip }: { kind: "downl
     </motion.div>
   );
 }
-
-// ---------------- «Пуск» и системная зона ----------------
 
 function StartButton({ size }: { size: number }) {
   return (
@@ -411,7 +396,7 @@ function SystemZone({ size, seconds, pop, setPop, popRef }: { size: number; seco
 function MiniCalendar() {
   const today = new Date();
   const [m, setM] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
-  const first = (m.getDay() + 6) % 7; // понедельник первый
+  const first = (m.getDay() + 6) % 7;
   const days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
   const cells: (number | null)[] = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   const isToday = (d: number) => d === today.getDate() && m.getMonth() === today.getMonth() && m.getFullYear() === today.getFullYear();

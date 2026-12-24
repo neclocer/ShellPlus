@@ -1,4 +1,3 @@
-// Файлы серверов в духе FileZilla: слева компьютер, справа сервер, очередь передач внизу.
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HostKeyDialog } from "../components/HostKeyDialog";
@@ -104,7 +103,6 @@ export default function FilesWindow() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Очередь передач: по одной за раз.
   useEffect(() => {
     if (running.current) return;
     const next = queue.find((t) => t.status === "wait");

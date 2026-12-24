@@ -6,10 +6,8 @@ import { dominantColor, useFrame } from "./util";
 
 const lyricsCache = new Map<string, Lyrics>();
 
-/** Текст песни для текущего трека (из LRCLIB через ядро, с кэшем). */
 export function useLyrics(media: MediaState | null, enabled = true): Lyrics | null {
   const [lyr, setLyr] = useState<Lyrics | null>(null);
-  // Длительность в ключе: когда плеер досылает её позже, запрос повторяется уже с ней.
   const key = media?.available ? media.track_key + (media.duration_ms > 0 ? "|d" : "") : "";
   useEffect(() => {
     if (!enabled || !media || !key) {
@@ -23,7 +21,6 @@ export function useLyrics(media: MediaState | null, enabled = true): Lyrics | nu
     }
     setLyr(null);
     let alive = true;
-    // Небольшая задержка: длительность трека в SMTC иногда приходит чуть позже названия.
     const t = setTimeout(() => {
       api
         .lyrics(media)
@@ -42,7 +39,6 @@ export function useLyrics(media: MediaState | null, enabled = true): Lyrics | nu
   return lyr;
 }
 
-/** Позиция трека, обновляется ~10 раз в секунду, пока играет. */
 export function useLivePosition(media: MediaState | null, fps = 10): number {
   useFrame(!!media?.playing, fps);
   return livePosition(media);
@@ -62,7 +58,6 @@ export function currentLineIndex(lyr: Lyrics | null, posMs: number, offsetMs = 0
   return ans;
 }
 
-/** Цвет акцента из обложки — ставится в общее состояние, тема подхватывает. */
 export function useCoverAccent() {
   const cover = useApp((s) => s.media?.cover ?? null);
   useEffect(() => {

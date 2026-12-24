@@ -35,7 +35,6 @@ export function Slider({ value, min, max, step = 1, onChange, suffix = "" }: { v
   );
 }
 
-/** Строка настройки: подпись и описание слева, управление справа. */
 export function SettingRow({ title, desc, children }: { title: ReactNode; desc?: ReactNode; children: ReactNode }) {
   return (
     <div className="setting-row">
@@ -48,7 +47,6 @@ export function SettingRow({ title, desc, children }: { title: ReactNode; desc?:
   );
 }
 
-/** Поле для записи сочетания клавиш: нажми сочетание — оно запишется. */
 export function HotkeyInput({ value, onChange, placeholder = "Нажми сочетание" }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   const [rec, setRec] = useState(false);
   return (
@@ -105,8 +103,6 @@ export function TitleBar({ title, children }: { title: ReactNode; children?: Rea
   );
 }
 
-// ---------------- Тосты ----------------
-
 interface Toast {
   id: number;
   text: string;
@@ -141,7 +137,6 @@ export function Toasts() {
   );
 }
 
-/** Подтверждение действия в стиле программы. */
 export function useConfirm() {
   const [state, setState] = useState<{ text: string; resolve: (v: boolean) => void } | null>(null);
   const ask = (text: string) => new Promise<boolean>((resolve) => setState({ text, resolve }));
@@ -167,7 +162,6 @@ export function useConfirm() {
   return { ask, node };
 }
 
-/** Закрытие по Esc для всплывающих окон. */
 export function useEsc(cb: () => void) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === "Escape" && cb();

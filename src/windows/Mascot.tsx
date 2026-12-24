@@ -1,5 +1,3 @@
-// Маскот. Ядро двигает окно и присылает настроение (идёт, сидит, падает, танцует…),
-// а здесь только анимация: 3D-модель VRM или нарисованный персонаж, если модели нет.
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
@@ -37,7 +35,6 @@ export default function Mascot() {
     };
   }, []);
 
-  // Новый трек — маскот говорит его название.
   const track = media?.available && media.title ? `${media.title}${media.artist ? " — " + media.artist : ""}` : "";
   const lastTrack = useRef("");
   useEffect(() => {
@@ -50,7 +47,6 @@ export default function Mascot() {
     return () => clearTimeout(t);
   }, [track]);
 
-  // Перетаскивание: тянуть начинаем, только когда мышь сдвинулась; короткий клик — прыжок.
   const down = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -121,8 +117,6 @@ export default function Mascot() {
     </div>
   );
 }
-
-// ---------------- Нарисованный персонаж (без модели) ----------------
 
 function Blob({ st, playing, img }: { st: MState; playing: boolean; img: string | null }) {
   const { mood, dir } = st;
@@ -210,8 +204,6 @@ function Blob({ st, playing, img }: { st: MState; playing: boolean; img: string 
   );
 }
 
-// ---------------- 3D-модель VRM ----------------
-
 function VrmView({ path, st, playing, fpsActive, fpsIdle }: { path: string; st: MState; playing: boolean; fpsActive: number; fpsIdle: number }) {
   const host = useRef<HTMLDivElement>(null);
   const live = useRef({ st, playing, fpsActive, fpsIdle });
@@ -287,7 +279,6 @@ function VrmView({ path, st, playing, fpsActive, fpsIdle }: { path: string; st: 
         };
         const hips = bone("hips");
         const mood = st.mood === "idle" && playing ? "dance" : st.mood;
-        // Руки по умолчанию опущены.
         set("leftUpperArm", 0, 0, -1.2);
         set("rightUpperArm", 0, 0, 1.2);
         set("spine", Math.sin(t * 2) * 0.02);
@@ -330,11 +321,9 @@ function VrmView({ path, st, playing, fpsActive, fpsIdle }: { path: string; st: 
         } else {
           set("head", Math.sin(t * 0.7) * 0.05, Math.sin(t * 0.4) * 0.15, 0);
         }
-        // Поворот к направлению движения; выглядывая — лицом к экрану.
         const want = mood === "peek" ? 0 : st.mood === "walk" ? st.dir * 1.1 : st.dir * 0.35;
         yaw += (want - yaw) * Math.min(1, dt * 6);
         vrm.scene.rotation.y = (vrm.meta?.metaVersion === "0" ? Math.PI : 0) + yaw;
-        // Моргание.
         const em = vrm.expressionManager;
         if (em) {
           nextBlink -= dt;

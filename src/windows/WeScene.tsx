@@ -1,6 +1,3 @@
-// Сцена из Wallpaper Engine, упрощённая ядром до слоёв (scene.shellplus.json).
-// Рисуется WebGL: картинки, параллакс от мыши, частицы, реакция на звук и четыре
-// встроенных эффекта WE, переписанные своими шейдерами: волны, рябь, течение, покачивание.
 import { useEffect, useRef } from "react";
 import { inTauri, invoke, on, api } from "../lib/ipc";
 
@@ -75,8 +72,6 @@ export function isVisible(v: Vis, values: Record<string, unknown>): boolean {
 
 const P = (e: Effect, k: string, d: number, i = 0) => e.params[k]?.[i] ?? d;
 
-/** Фрагментный шейдер слоя с его эффектами. Сдвиги координат от волн, ряби и покачивания
- *  складываются, течение смешивает несколько выборок. */
 function layerShader(effects: Effect[]): { src: string; samplers: string[] } {
   const samplers: string[] = [];
   const decl: string[] = [];
@@ -269,7 +264,6 @@ export function WeScene({ dir, values, fps, paused, react }: { dir: string; valu
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       const maxUnits = Math.min(16, gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number);
 
-      // Готовим слои: текстуры, шейдер с эффектами (эффекты сверх лимита текстур отбрасываем).
       type Ready =
         | { l: ImageLayer; prog: WebGLProgram; tex: { t: WebGLTexture; w: number; h: number }; extra: WebGLTexture[] }
         | { l: ParticleLayer; prog: WebGLProgram; tex: { t: WebGLTexture; w: number; h: number }; parts: Particle[]; acc: number };
@@ -325,13 +319,10 @@ export function WeScene({ dir, values, fps, paused, react }: { dir: string; valu
         const dt = Math.min(0.1, (ts - prev) / 1000);
         prev = ts;
         const time = (ts - t0) / 1000;
-        // Вид: сцена заполняет экран целиком (как «заполнить» в WE), с учётом камеры сцены.
         const aspect = canvas.width / canvas.height;
         const sa = desc.width / desc.height;
         const vh = aspect > sa ? [desc.width / 2, desc.width / 2 / aspect] : [(desc.height / 2) * aspect, desc.height / 2];
-        // Камеру сцены не сдвигаем: в 2D-сценах WE её смещение не меняет кадр так, как можно подумать, и даёт пустые полосы.
         const view = [desc.width / 2, desc.height / 2];
-        // Параллакс: плавно догоняем мышь.
         const k = Math.min(1, dt / Math.max(0.02, desc.parallax.delay));
         mouse.sx += (mouse.x - mouse.sx) * k;
         mouse.sy += (mouse.y - mouse.sy) * k;
@@ -381,7 +372,6 @@ export function WeScene({ dir, values, fps, paused, react }: { dir: string; valu
             gl.drawArrays(gl.TRIANGLES, 0, 6);
           } else {
             const pl = r.l as ParticleLayer;
-            // Рождаем и двигаем частицы.
             r.acc += pl.rate * dt * (1 + bass);
             while (r.acc >= 1 && r.parts.length < pl.max) {
               r.acc -= 1;
