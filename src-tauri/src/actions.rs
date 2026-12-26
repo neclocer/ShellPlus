@@ -103,6 +103,19 @@ pub const BUILTINS: &[(&str, &str)] = &[
     ("widgets_edit", "Правка виджетов"),
     ("wallpaper_toggle", "Живые обои вкл/выкл"),
     ("mascot_toggle", "Маскот вкл/выкл"),
+    ("launcher", "Поиск программ"),
+    ("profile", "Включить профиль (имя в параметре)"),
+    ("profile_next", "Следующий профиль"),
+    ("dnd_toggle", "Не беспокоить вкл/выкл"),
+    ("mic_toggle", "Микрофон вкл/выкл"),
+    ("color_picker", "Пипетка: цвет с экрана"),
+    ("sleep_timer", "Таймер сна (минуты в параметре)"),
+    ("control_center", "Пункт управления на острове"),
+    ("notifications", "Центр уведомлений"),
+    ("desktop_next", "Следующий рабочий стол"),
+    ("desktop_prev", "Предыдущий рабочий стол"),
+    ("desktop_new", "Новый рабочий стол"),
+    ("task_view", "Все окна и рабочие столы"),
 ];
 
 pub async fn run(app: &AppHandle, action: Action) -> Result<String, String> {
@@ -207,6 +220,33 @@ async fn builtin(app: &AppHandle, name: &str, arg: Option<&str>) -> Result<Strin
         "widgets_edit" => crate::commands::toggle_section_flag(app, "widgets", "edit")?,
         "wallpaper_toggle" => crate::commands::toggle_section_flag(app, "wallpaper", "enabled")?,
         "mascot_toggle" => crate::commands::toggle_section_flag(app, "mascot", "enabled")?,
+        "launcher" => crate::windows_mgr::toggle_launcher(app).map_err(|e| e.to_string())?,
+        "profile" => {
+            crate::profiles::apply_by_name_or_id(app, arg.unwrap_or(""))?;
+        }
+        "profile_next" => {
+            crate::profiles::next(app)?;
+        }
+        "dnd_toggle" => {
+            let on = app.state::<crate::AppState>().config.read().get_bool("general", "dnd");
+            crate::control::set_dnd(app, !on)?;
+        }
+        "mic_toggle" => {
+            let muted = crate::control::mic_muted().unwrap_or(false);
+            crate::control::set_mic(!muted)?;
+            let _ = app.emit("island://notify", serde_json::json!({"kind": "mic", "icon": if muted { "Mic" } else { "MicOff" }, "title": if muted { "Микрофон включён" } else { "Микрофон выключен" }}));
+        }
+        "color_picker" => crate::tools::start_screenshot(app, "pick").await?,
+        "sleep_timer" => {
+            let minutes: f64 = arg.and_then(|a| a.trim().replace(',', ".").parse().ok()).unwrap_or(30.0);
+            crate::control::start_sleep_timer(app, minutes, "sleep")?;
+        }
+        "control_center" => crate::windows_mgr::open_island_tab(app, "control"),
+        "notifications" => crate::windows_mgr::open_island_tab(app, "notifications"),
+        "desktop_next" => crate::control::virtual_desktop("next")?,
+        "desktop_prev" => crate::control::virtual_desktop("prev")?,
+        "desktop_new" => crate::control::virtual_desktop("new")?,
+        "task_view" => crate::control::virtual_desktop("view")?,
         other => return Err(format!("Неизвестное встроенное действие {other}")),
     }
     Ok(String::new())

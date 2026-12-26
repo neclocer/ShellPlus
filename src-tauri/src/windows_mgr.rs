@@ -598,3 +598,49 @@ pub fn apply_island_visibility(app: &AppHandle) {
         let _ = win.show();
     }
 }
+
+pub const LAUNCHER_W: f64 = 700.0;
+pub const LAUNCHER_H: f64 = 520.0;
+
+pub fn toggle_launcher(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(w) = app.get_webview_window("launcher") {
+        if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) {
+            hide_launcher(app);
+            return Ok(());
+        }
+    }
+    let st = app.state::<AppState>();
+    st.prev_foreground.store(crate::system::imp::foreground_hwnd(), Ordering::SeqCst);
+    let win = match app.get_webview_window("launcher") {
+        Some(w) => w,
+        None => overlay_builder(app, "launcher", LAUNCHER_W, LAUNCHER_H).always_on_top(true).focusable(true).build()?,
+    };
+    let cur = app.cursor_position().unwrap_or(PhysicalPosition::new(0.0, 0.0));
+    if let Some(m) = monitor_at(app, cur.x, cur.y).or_else(|| app.primary_monitor().ok().flatten()) {
+        let s = m.scale_factor();
+        let wa = m.work_area();
+        let (w, h) = (LAUNCHER_W * s, LAUNCHER_H * s);
+        let x = wa.position.x as f64 + (wa.size.width as f64 - w) / 2.0;
+        let y = wa.position.y as f64 + (wa.size.height as f64 - h) * 0.28;
+        let _ = win.set_position(PhysicalPosition::new(x as i32, y as i32));
+    }
+    let _ = win.emit_to("launcher", "launcher://open", ());
+    let _ = win.show();
+    let _ = win.set_focus();
+    crate::launcher::rebuild_if_stale(app);
+    Ok(())
+}
+
+pub fn hide_launcher(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("launcher") {
+        let _ = w.hide();
+        let _ = w.emit_to("launcher", "launcher://closed", ());
+    }
+}
+
+pub fn open_island_tab(app: &AppHandle, tab: &str) {
+    let st = app.state::<AppState>();
+    st.island_user_hidden.store(false, Ordering::SeqCst);
+    apply_island_visibility(app);
+    let _ = app.emit_to("island", "island://open-tab", tab);
+}

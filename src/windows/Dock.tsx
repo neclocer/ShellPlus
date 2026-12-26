@@ -1,6 +1,6 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type MotionValue } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, L } from "../components/Icon";
 import { useHitRects } from "../lib/hit";
 import { api, inTauri, invoke, on } from "../lib/ipc";
@@ -63,6 +63,18 @@ export default function Dock() {
   const menuRef = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [pop, setPop] = useState<null | "volume" | "calendar">(null);
+  const [preview, setPreview] = useState<{ item: DockItem; x: number } | null>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const pvTimer = useRef<{ open?: number; close?: number }>({});
+  const hoverIcon = (it: DockItem, on: boolean, x: number) => {
+    clearTimeout(pvTimer.current.open);
+    clearTimeout(pvTimer.current.close);
+    if (on && dock?.previews !== false && it.windows.length > 0 && !menu) {
+      pvTimer.current.open = window.setTimeout(() => setPreview({ item: it, x }), preview ? 60 : 420);
+    } else if (!on) {
+      pvTimer.current.close = window.setTimeout(() => setPreview(null), 260);
+    }
+  };
   const mouseX = useMotionValue(Infinity);
 
   useEffect(() => {
@@ -107,8 +119,8 @@ export default function Dock() {
     return out;
   }, [dock?.pinned, wins]);
 
-  const hidden = !!dock?.autohide && covered && !hover && !menu && !pop;
-  useHitRects([barRef, menuRef, popRef], 6, hidden ? [[0, window.innerHeight - 6, window.innerWidth, 6]] : [], !hidden);
+  const hidden = !!dock?.autohide && covered && !hover && !menu && !pop && !preview;
+  useHitRects([barRef, menuRef, popRef, previewRef], 6, hidden ? [[0, window.innerHeight - 6, window.innerWidth, 6]] : [], !hidden);
 
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
@@ -119,7 +131,7 @@ export default function Dock() {
       clearTimeout(t);
       clearTimeout(ht);
       ht = setTimeout(() => setHover(false), 500);
-      t = setTimeout(() => (setMenu(null), setPop(null)), 500);
+      t = setTimeout(() => (setMenu(null), setPop(null), setPreview(null)), 500);
     });
     const b = on("hit://enter", () => (clearTimeout(t), clearTimeout(ht), setHover(true)));
     const c = on("dock://reveal", () => (clearTimeout(ht), setHover(true)));
@@ -185,6 +197,19 @@ export default function Dock() {
           </motion.div>
         )}
       </AnimatePresence>
+      <AnimatePresence>
+        {preview && (
+          <DockPreview
+            key="pv"
+            ref={previewRef}
+            item={items.find((i) => i.key === preview.item.key) ?? preview.item}
+            x={preview.x}
+            onEnter={() => clearTimeout(pvTimer.current.close)}
+            onLeave={() => (pvTimer.current.close = window.setTimeout(() => setPreview(null), 260))}
+            onDone={() => setPreview(null)}
+          />
+        )}
+      </AnimatePresence>
       <motion.div
         ref={barRef}
         className="dock-bar glass"
@@ -202,7 +227,7 @@ export default function Dock() {
           </>
         )}
         {items.map((it) => (
-          <DockIcon key={it.key} item={it} size={size} magnify={dock.magnify} mouseX={mouseX} tip={!menu && tipKey === it.key} onTip={(on) => setTipKey((k) => (on ? it.key : k === it.key ? null : k))} onMenu={(x) => (setTipKey(null), setMenu({ item: it, x }))} onReorder={(from) => {
+          <DockIcon key={it.key} item={it} size={size} magnify={dock.magnify} mouseX={mouseX} tip={!menu && !preview && tipKey === it.key} onTip={(on, x) => (setTipKey((k) => (on ? it.key : k === it.key ? null : k)), hoverIcon(it, on, x))} onMenu={(x) => (setTipKey(null), setPreview(null), setMenu({ item: it, x }))} onReorder={(from) => {
             if (it.pinIndex === undefined) return;
             const p = [...(dock.pinned ?? [])];
             const [m] = p.splice(from, 1);
@@ -235,7 +260,7 @@ function useMagnify(ref: React.RefObject<HTMLElement | null>, mouseX: MotionValu
   return useSpring(target, { stiffness: 420, damping: 30, mass: 0.6 });
 }
 
-function DockIcon({ item, size, magnify, mouseX, tip, onTip, onMenu, onReorder }: { item: DockItem; size: number; magnify: number; mouseX: MotionValue<number>; tip: boolean; onTip: (on: boolean) => void; onMenu: (x: number) => void; onReorder: (from: number) => void }) {
+function DockIcon({ item, size, magnify, mouseX, tip, onTip, onMenu, onReorder }: { item: DockItem; size: number; magnify: number; mouseX: MotionValue<number>; tip: boolean; onTip: (on: boolean, x: number) => void; onMenu: (x: number) => void; onReorder: (from: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const w = useMagnify(ref, mouseX, size, magnify);
   const src = useAppIcon(item.path, item.windows[0]?.hwnd, item.aumid ?? item.windows[0]?.aumid);
@@ -257,8 +282,11 @@ function DockIcon({ item, size, magnify, mouseX, tip, onTip, onMenu, onReorder }
       className="dock-item"
       data-app={item.path}
       style={{ width: w, height: w }}
-      onMouseEnter={() => onTip(true)}
-      onMouseLeave={() => onTip(false)}
+      onMouseEnter={() => {
+        const b = ref.current?.getBoundingClientRect();
+        onTip(true, b ? b.left + b.width / 2 : 0);
+      }}
+      onMouseLeave={() => onTip(false, 0)}
       onClick={click}
       onContextMenu={(e) => (e.preventDefault(), onMenu(e.clientX - 100))}
     >
@@ -301,8 +329,15 @@ function SpecialIcon({ kind, size, magnify, mouseX, tip, onTip }: { kind: "downl
 }
 
 function StartButton({ size }: { size: number }) {
+  const own = useApp((s) => s.config?.dock.start_launcher !== false);
   return (
-    <button className="dock-start" style={{ width: size, height: size }} title="Пуск" onClick={() => invoke("sys_start").catch(() => {})}>
+    <button
+      className="dock-start"
+      style={{ width: size, height: size }}
+      title={own ? "Поиск программ (правый клик: Пуск Windows)" : "Пуск"}
+      onClick={() => (own ? api.runAction({ type: "builtin", name: "launcher" }) : invoke("sys_start")).catch(() => {})}
+      onContextMenu={(e) => (e.preventDefault(), invoke("sys_start").catch(() => {}))}
+    >
       <svg viewBox="0 0 24 24" width={size * 0.5} height={size * 0.5} aria-hidden>
         <rect x="3" y="3" width="8.2" height="8.2" rx="1.6" fill="currentColor" />
         <rect x="12.8" y="3" width="8.2" height="8.2" rx="1.6" fill="currentColor" opacity=".85" />
@@ -414,3 +449,49 @@ function MiniCalendar() {
     </div>
   );
 }
+
+const thumbCache = new Map<number, string>();
+
+const DockPreview = forwardRef<HTMLDivElement, { item: DockItem; x: number; onEnter: () => void; onLeave: () => void; onDone: () => void }>(function DockPreview({ item, x, onEnter, onLeave, onDone }, ref) {
+  const [thumbs, setThumbs] = useState<Record<number, string | null>>(() => Object.fromEntries(item.windows.map((w) => [w.hwnd, thumbCache.get(w.hwnd) ?? null])));
+  const icon = useAppIcon(item.path, item.windows[0]?.hwnd, item.aumid ?? item.windows[0]?.aumid);
+  useEffect(() => {
+    if (!inTauri) return;
+    let alive = true;
+    const load = () =>
+      item.windows.forEach((w) =>
+        invoke<string | null>("window_thumb", { hwnd: w.hwnd, maxW: 260 }).then((t) => {
+          if (t) thumbCache.set(w.hwnd, t);
+          if (alive) setThumbs((m) => ({ ...m, [w.hwnd]: t }));
+        }),
+      );
+    load();
+    const t = setInterval(load, 2000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [item.windows.map((w) => w.hwnd).join(",")]);
+  const cardW = 220;
+  const total = Math.min(item.windows.length, 5) * (cardW + 10) + 14;
+  const left = Math.max(8, Math.min(x - total / 2, window.innerWidth - total - 8));
+  return (
+    <motion.div ref={ref} className="dock-preview glass" style={{ left }} initial={{ opacity: 0, y: 10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }} transition={{ type: "spring", stiffness: 480, damping: 34 }} onMouseEnter={onEnter} onMouseLeave={onLeave}>
+      {item.windows.slice(0, 5).map((w) => (
+        <div key={w.hwnd} className={"dpv-card" + (w.active ? " active" : "")} style={{ width: cardW }} onClick={() => (invoke("window_activate", { hwnd: w.hwnd }), onDone())}>
+          <div className="dpv-head">
+            {icon ? <img src={icon} alt="" /> : <L name="AppWindow" size={13} />}
+            <span className="ellipsis grow">{w.title || item.label}</span>
+            <button className="dpv-x" title="Закрыть окно" onClick={(e) => (e.stopPropagation(), invoke("window_close", { hwnd: w.hwnd }))}>
+              <L name="X" size={12} />
+            </button>
+          </div>
+          <div className="dpv-img">
+            {thumbs[w.hwnd] ? <img src={thumbs[w.hwnd]!} alt="" draggable={false} /> : <div className="dpv-ph">{w.minimized ? "Свёрнуто" : icon ? <img src={icon} alt="" style={{ width: 40, height: 40 }} /> : <L name="AppWindow" size={28} />}</div>}
+          </div>
+        </div>
+      ))}
+      {item.windows.length > 5 && <div className="dim" style={{ alignSelf: "center", fontSize: 12, padding: "0 6px" }}>ещё {item.windows.length - 5}</div>}
+    </motion.div>
+  );
+});

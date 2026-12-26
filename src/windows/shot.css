@@ -11,3 +11,4 @@ body[data-window="shot"] { background: #000; }
 .sb-color { width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); cursor: pointer; padding: 0; }
 .sb-color.on { border-color: #fff; transform: scale(1.15); }
 .shot-text { position: fixed; background: transparent; border: 1px dashed currentColor; outline: none; font-weight: 600; font-family: "Segoe UI Variable", "Segoe UI", sans-serif; min-width: 120px; padding: 0 4px; }
+.pick-loupe { position: fixed; padding: 8px; border-radius: 14px; pointer-events: none; z-index: 10; }

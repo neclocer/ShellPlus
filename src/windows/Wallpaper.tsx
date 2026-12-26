@@ -5,6 +5,8 @@ import { startStore, useApp } from "../lib/store";
 import { hexToRgb } from "../lib/theme";
 import { WeScene } from "./WeScene";
 import { ModHost } from "../components/ModHost";
+import { Visualizer } from "../components/Visualizer";
+import { fresh, spectrum, useSpectrum } from "../lib/spectrum";
 
 const HEAD = `precision mediump float;
 uniform float u_time; uniform vec2 u_res; uniform vec2 u_mouse; uniform vec3 u_accent; uniform float u_beat;`;
@@ -90,6 +92,7 @@ void main(){
 };
 
 function ShaderCanvas({ src, fps, paused }: { src: string; fps: number; paused: boolean }) {
+  useSpectrum("wallpaper", !paused);
   const ref = useRef<HTMLCanvasElement>(null);
   const mouse = useRef({ x: 0, y: 0 });
   const accent = useApp((s) => s.config?.general.accent ?? "#7c5cff");
@@ -148,7 +151,7 @@ function ShaderCanvas({ src, fps, paused }: { src: string; fps: number; paused: 
       gl.uniform1f(u("u_time"), t);
       gl.uniform2f(u("u_res"), c.width, c.height);
       gl.uniform2f(u("u_mouse"), mouse.current.x * scale, (innerHeight - mouse.current.y) * scale);
-      gl.uniform1f(u("u_beat"), react && playing ? 0.5 + 0.5 * Math.sin(t * 7.5) ** 8 : 0);
+      gl.uniform1f(u("u_beat"), react && playing ? (fresh() ? Math.min(1, spectrum.bass * 1.4 + spectrum.level * 0.3) : 0.5 + 0.5 * Math.sin(t * 7.5) ** 8) : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     raf = requestAnimationFrame(frame);
@@ -197,8 +200,34 @@ export default function Wallpaper() {
           react={wp.react_to_music}
         />
       )}
+      {wp.kind === "visualizer" && <VisualizerWall style={wp.visualizer_style ?? "circle"} bg={wp.visualizer_bg ?? "cover"} fps={wp.fps || 30} paused={paused} />}
       {wp.kind === "shader" && <ShaderCanvas src={(SHADERS[wp.shader] ?? SHADERS.waves).src} fps={wp.fps || 30} paused={paused} />}
-      {!url && wp.kind !== "shader" && wp.kind !== "scene" && <ShaderCanvas src={SHADERS.waves.src} fps={wp.fps || 30} paused={paused} />}
+      {!url && wp.kind !== "shader" && wp.kind !== "scene" && wp.kind !== "visualizer" && <ShaderCanvas src={SHADERS.waves.src} fps={wp.fps || 30} paused={paused} />}
+    </div>
+  );
+}
+
+function VisualizerWall({ style, bg, fps, paused }: { style: string; bg: string; fps: number; paused: boolean }) {
+  const media = useApp((s) => s.media);
+  const accent = useApp((s) => s.config?.general.accent ?? "#7c5cff");
+  const back =
+    bg === "accent"
+      ? `radial-gradient(circle at 50% 40%, ${accent}55, #05050a 70%)`
+      : bg === "dark"
+        ? "#05050a"
+        : "radial-gradient(circle at 50% 40%, #1b1530, #05050a 75%)";
+  return (
+    <div style={{ position: "fixed", inset: 0, background: back }}>
+      <Visualizer who="wallpaper" style={style} bars={64} fps={Math.min(60, fps)} active={!paused} cover={bg === "cover" ? media?.cover : null} />
+      {media?.available && (
+        <div style={{ position: "fixed", left: 48, bottom: 56, display: "flex", alignItems: "center", gap: 16, color: "#fff", textShadow: "0 2px 12px rgba(0,0,0,.6)" }}>
+          {media.cover && <img src={media.cover} alt="" style={{ width: 72, height: 72, borderRadius: 14, objectFit: "cover", boxShadow: "0 10px 30px rgba(0,0,0,.5)" }} />}
+          <div>
+            <div style={{ fontSize: 22, fontWeight: 650 }}>{media.title}</div>
+            <div style={{ opacity: 0.7 }}>{media.artist}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

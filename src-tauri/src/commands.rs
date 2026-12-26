@@ -241,6 +241,11 @@ pub async fn window_ready(app: AppHandle, window: WebviewWindow) {
         "lyrics" => {
             let _ = window.show();
         }
+        "launcher" => {
+            let _ = window.emit_to("launcher", "launcher://open", ());
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
         l if crate::desktop::is_desktop_window(l) => crate::desktop::on_ready(&app, &window),
         _ => {
             let _ = window.show();

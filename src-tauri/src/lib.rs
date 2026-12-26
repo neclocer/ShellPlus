@@ -1,6 +1,11 @@
 
 pub mod actions;
 pub mod commands;
+pub mod control;
+pub mod gpu;
+pub mod launcher;
+pub mod notif;
+pub mod profiles;
 pub mod commands_ssh;
 pub mod config;
 pub mod desktop;
@@ -261,6 +266,41 @@ pub fn run() {
             windhawk::windhawk_site,
             update::update_check,
             update::update_open,
+            audio::audio_listen,
+            profiles::profiles_list,
+            profiles::profile_save,
+            profiles::profile_apply,
+            profiles::profile_delete,
+            profiles::profile_set_meta,
+            profiles::profile_starters,
+            profiles::profile_export,
+            profiles::profile_import,
+            control::cc_status,
+            control::cc_radio,
+            control::cc_mic,
+            control::cc_dnd,
+            control::cc_brightness_get,
+            control::cc_brightness_set,
+            control::audio_sessions,
+            control::audio_session_set,
+            control::audio_devices,
+            control::audio_set_default,
+            control::sleep_timer_set,
+            control::sleep_timer_cancel,
+            control::vdesk,
+            launcher::launcher_search,
+            launcher::launcher_run,
+            launcher::launcher_reindex,
+            launcher::launcher_hide,
+            notif::notif_add,
+            notif::notif_list,
+            notif::notif_clear,
+            notif::notif_remove,
+            notif::notif_read_all,
+            desktop::window_thumb,
+            desktop::mem_usage,
+            desktop::stats_listen,
+            tools::shot_pick,
         ])
         .build(tauri::generate_context!())
         .expect("не удалось запустить ShellPlus")

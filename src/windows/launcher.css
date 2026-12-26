@@ -1,0 +1,18 @@
+body[data-window="launcher"] { background: transparent; }
+.launcher-stage { position: fixed; inset: 0; padding: 10px; display: flex; flex-direction: column; }
+.launcher { flex: 1; display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; min-height: 0; }
+.lc-search { display: flex; align-items: center; gap: 12px; padding: 16px 18px 10px; }
+.lc-search input { flex: 1; height: 36px; font-size: 19px; border: none; outline: none; background: transparent; color: var(--text); font-family: inherit; }
+.lc-search input::placeholder { color: var(--dim); font-size: 16px; }
+.lc-filters { display: flex; gap: 6px; padding: 0 16px 10px; border-bottom: 1px solid var(--line); }
+.lc-filters .chip { height: 26px; font-size: 12px; }
+.lc-list { flex: 1; min-height: 0; overflow: auto; padding: 6px 8px; }
+.lc-group { font-size: 11.5px; padding: 6px 10px 2px; text-transform: uppercase; letter-spacing: .04em; }
+.lc-row { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px; border-radius: 12px; cursor: pointer; }
+.lc-row.sel { background: rgb(var(--accent-rgb) / 0.22); }
+.lc-ic { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: rgb(var(--panel-rgb) / 0.5); flex-shrink: 0; }
+.lc-ic img { width: 26px; height: 26px; object-fit: contain; }
+.lc-title { font-size: 14px; font-weight: 550; }
+.lc-sub { font-size: 12px; }
+.lc-kind { font-size: 11.5px; white-space: nowrap; }
+.lc-foot { display: flex; gap: 16px; padding: 8px 18px; border-top: 1px solid var(--line); font-size: 11.5px; }

@@ -312,9 +312,30 @@ fn start_dock_watch(app: &AppHandle) {
         .ok();
 }
 
+static STATS_SUBS: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static STATS_RUNNING: AtomicBool = AtomicBool::new(false);
+
+fn stats_wanted(app: &AppHandle) -> bool {
+    app.state::<AppState>().ext.desktop.stats_on.load(Ordering::SeqCst) || STATS_SUBS.load(Ordering::SeqCst) > 0
+}
+
+#[tauri::command]
+pub async fn stats_listen(app: AppHandle, on: bool) {
+    if on {
+        STATS_SUBS.fetch_add(1, Ordering::SeqCst);
+        ensure_stats(&app);
+    } else if STATS_SUBS.fetch_sub(1, Ordering::SeqCst) <= 0 {
+        STATS_SUBS.store(0, Ordering::SeqCst);
+    }
+}
+
 fn start_stats(app: &AppHandle) {
-    let st = app.state::<AppState>();
-    if st.ext.desktop.stats_on.swap(true, Ordering::SeqCst) {
+    app.state::<AppState>().ext.desktop.stats_on.store(true, Ordering::SeqCst);
+    ensure_stats(app);
+}
+
+fn ensure_stats(app: &AppHandle) {
+    if STATS_RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
     let app = app.clone();
@@ -324,12 +345,18 @@ fn start_stats(app: &AppHandle) {
             use sysinfo::{Networks, System};
             let (Ok(mut sys), Ok(mut nets)) = (System::new(), Networks::new_with_refreshed_list()) else {
                 tracing::warn!("sysinfo недоступен");
+                STATS_RUNNING.store(false, Ordering::SeqCst);
                 return;
             };
             let mut last = std::time::Instant::now();
+            let mut gpu = crate::gpu::Gpu::new();
+            let mut disks = sysinfo::Disks::new_with_refreshed_list().ok();
+            let mut tick = 0u32;
+            let mut disk_json = serde_json::Value::Null;
             loop {
                 std::thread::sleep(Duration::from_secs(2));
-                if !app.state::<AppState>().ext.desktop.stats_on.load(Ordering::SeqCst) {
+                if !stats_wanted(&app) {
+                    STATS_RUNNING.store(false, Ordering::SeqCst);
                     return;
                 }
                 sys.refresh_cpu_usage();
@@ -338,6 +365,19 @@ fn start_stats(app: &AppHandle) {
                 let secs = last.elapsed().as_secs_f64().max(0.5);
                 last = std::time::Instant::now();
                 let (rx, tx) = nets.iter().fold((0u64, 0u64), |a, (_, n)| (a.0 + n.received(), a.1 + n.transmitted()));
+                let gpu_load = gpu.as_mut().and_then(|g| g.sample());
+                if tick % 15 == 0 {
+                    if let Some(d) = disks.as_mut() {
+                        d.refresh(true);
+                        disk_json = json!(d
+                            .iter()
+                            .filter(|x| x.total_space() > 1_000_000_000)
+                            .map(|x| json!({"name": x.mount_point().display().to_string(), "total": x.total_space(), "free": x.available_space()}))
+                            .collect::<Vec<_>>());
+                    }
+                }
+                tick = tick.wrapping_add(1);
+                let p = crate::system::imp::power_state();
                 let _ = app.emit(
                     "sys://stats",
                     json!({
@@ -346,6 +386,12 @@ fn start_stats(app: &AppHandle) {
                         "mem_total": sys.total_memory(),
                         "rx": (rx as f64 / secs) as u64,
                         "tx": (tx as f64 / secs) as u64,
+                        "gpu": gpu_load,
+                        "cores": sys.cpus().len(),
+                        "disks": disk_json,
+                        "battery": p.battery_percent,
+                        "on_battery": p.on_battery,
+                        "uptime": System::uptime().unwrap_or(0),
                     }),
                 );
             }
@@ -400,4 +446,121 @@ pub async fn running_apps() -> Vec<String> {
     v.sort();
     v.dedup();
     v
+}
+
+static THUMBS: parking_lot::Mutex<Option<std::collections::HashMap<isize, (std::time::Instant, String)>>> = parking_lot::Mutex::new(None);
+
+pub fn encode_thumb(img: &image::RgbaImage, max_w: u32) -> Option<String> {
+    use base64::Engine;
+    if img.width() == 0 || img.height() == 0 {
+        return None;
+    }
+    let max_w = max_w.clamp(80, 640);
+    let (w, h) = if img.width() > max_w { (max_w, (img.height() as f64 * max_w as f64 / img.width() as f64).max(1.0) as u32) } else { (img.width(), img.height()) };
+    let small = image::imageops::thumbnail(img, w, h);
+    let rgb = image::DynamicImage::ImageRgba8(small).to_rgb8();
+    let mut buf = std::io::Cursor::new(Vec::new());
+    let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, 72);
+    enc.encode_image(&rgb).ok()?;
+    Some(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(buf.into_inner())))
+}
+
+#[tauri::command]
+pub async fn window_thumb(hwnd: isize, max_w: Option<u32>) -> Option<String> {
+    let max_w = max_w.unwrap_or(260);
+    {
+        let g = THUMBS.lock();
+        if let Some((t, s)) = g.as_ref().and_then(|m| m.get(&hwnd)) {
+            if t.elapsed() < Duration::from_millis(1500) {
+                return Some(s.clone());
+            }
+        }
+    }
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let win = xcap::Window::all().ok()?.into_iter().find(|w| w.id().ok().map(|id| id as isize) == Some(hwnd))?;
+        if win.is_minimized().unwrap_or(false) {
+            return None;
+        }
+        let img = win.capture_image().ok()?;
+        encode_thumb(&img, max_w)
+    })
+    .await
+    .ok()
+    .flatten();
+    if let Some(s) = &res {
+        let mut g = THUMBS.lock();
+        let m = g.get_or_insert_with(Default::default);
+        if m.len() > 64 {
+            m.clear();
+        }
+        m.insert(hwnd, (std::time::Instant::now(), s.clone()));
+    }
+    res
+}
+
+#[derive(serde::Serialize, Default)]
+pub struct MemUsage {
+    pub total: u64,
+    pub main: u64,
+    pub webview: u64,
+    pub processes: usize,
+}
+
+pub fn own_memory() -> MemUsage {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
+    let Ok(mut sys) = System::new() else { return MemUsage::default() };
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_memory());
+    let me = sysinfo::Pid::from_u32(std::process::id());
+    let mut ours = std::collections::HashSet::new();
+    ours.insert(me);
+    loop {
+        let before = ours.len();
+        for (pid, p) in sys.processes() {
+            if let Some(parent) = p.parent() {
+                if ours.contains(&parent) {
+                    ours.insert(*pid);
+                }
+            }
+        }
+        if ours.len() == before {
+            break;
+        }
+    }
+    let mut out = MemUsage::default();
+    for pid in &ours {
+        if let Some(p) = sys.process(*pid) {
+            let m = p.memory();
+            out.total += m;
+            if *pid == me {
+                out.main = m;
+            } else {
+                out.webview += m;
+            }
+        }
+    }
+    out.processes = ours.len();
+    out
+}
+
+#[tauri::command]
+pub async fn mem_usage() -> MemUsage {
+    tauri::async_runtime::spawn_blocking(own_memory).await.unwrap_or_default()
+}
+
+#[cfg(test)]
+mod thumb_tests {
+    #[test]
+    fn thumb_encodes_small_jpeg() {
+        let img = image::RgbaImage::from_pixel(800, 600, image::Rgba([10, 200, 30, 255]));
+        let s = super::encode_thumb(&img, 200).unwrap();
+        assert!(s.starts_with("data:image/jpeg;base64,"));
+        assert!(s.len() < 20_000);
+    }
+
+    #[test]
+    fn own_memory_counts_self() {
+        let m = super::own_memory();
+        assert!(m.processes >= 1);
+        assert!(m.main > 0);
+    }
 }

@@ -297,6 +297,7 @@ export default function Shot() {
   const canUpload = !!shotCfg?.upload_server && !!shotCfg?.upload_dir;
   const bar = sel && phase === "edit" ? { left: Math.min(Math.max(8, sel.x / k), window.innerWidth - 640), top: (sel.y + sel.h) / k + 64 > window.innerHeight ? Math.max(8, sel.y / k - 56) : (sel.y + sel.h) / k + 10 } : null;
 
+  if (meta?.mode === "pick" && img) return <ColorPick img={img} meta={meta} onCancel={cancel} />;
   return (
     <div className="shot-stage" onContextMenu={(e) => (e.preventDefault(), cancel())}>
       <canvas ref={canvas} className="shot-canvas" onPointerDown={down} onPointerMove={move} onPointerUp={up} style={{ cursor: phase === "select" ? "crosshair" : tool === "text" ? "text" : "crosshair" }} />
@@ -362,6 +363,73 @@ export default function Shot() {
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+function ColorPick({ img, meta, onCancel }: { img: HTMLImageElement; meta: Meta; onCancel: () => void }) {
+  const base = useRef<HTMLCanvasElement>(null);
+  const loupe = useRef<HTMLCanvasElement>(null);
+  const [pt, setPt] = useState<{ x: number; y: number; cx: number; cy: number } | null>(null);
+  const [hex, setHex] = useState("#000000");
+  const data = useRef<ImageData | null>(null);
+  const k = meta.width / window.innerWidth;
+  useEffect(() => {
+    const c = base.current;
+    if (!c) return;
+    c.width = meta.width;
+    c.height = meta.height;
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0);
+    data.current = ctx.getImageData(0, 0, meta.width, meta.height);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [img, meta, onCancel]);
+  const pixel = (x: number, y: number) => {
+    const d = data.current;
+    if (!d) return [0, 0, 0];
+    const i = (Math.max(0, Math.min(meta.height - 1, y)) * meta.width + Math.max(0, Math.min(meta.width - 1, x))) * 4;
+    return [d.data[i], d.data[i + 1], d.data[i + 2]];
+  };
+  useEffect(() => {
+    const c = loupe.current;
+    if (!c || !pt) return;
+    const n = 11;
+    const z = 12;
+    c.width = n * z;
+    c.height = n * z;
+    const ctx = c.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(base.current!, pt.x - (n >> 1), pt.y - (n >> 1), n, n, 0, 0, n * z, n * z);
+    ctx.strokeStyle = "rgba(255,255,255,.9)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect((n >> 1) * z, (n >> 1) * z, z, z);
+    const [r, g, b] = pixel(pt.x, pt.y);
+    setHex("#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join(""));
+  }, [pt]);
+  const move = (e: React.PointerEvent) => setPt({ x: Math.round(e.clientX * k), y: Math.round(e.clientY * k), cx: e.clientX, cy: e.clientY });
+  const pick = () => invoke("shot_pick", { hex }).catch(() => {});
+  const lx = pt ? (pt.cx + 170 > window.innerWidth ? pt.cx - 160 : pt.cx + 24) : 0;
+  const ly = pt ? (pt.cy + 190 > window.innerHeight ? pt.cy - 180 : pt.cy + 24) : 0;
+  return (
+    <div className="shot-stage" style={{ cursor: "crosshair" }} onPointerMove={move} onClick={pick} onContextMenu={(e) => (e.preventDefault(), onCancel())}>
+      <canvas ref={base} style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh" }} />
+      {pt && (
+        <div className="pick-loupe glass" style={{ left: lx, top: ly }}>
+          <canvas ref={loupe} style={{ width: 132, height: 132, borderRadius: 10, display: "block" }} />
+          <div className="row" style={{ gap: 8, marginTop: 6 }}>
+            <span style={{ width: 18, height: 18, borderRadius: 5, background: hex, border: "1px solid var(--line)" }} />
+            <b className="num">{hex.toUpperCase()}</b>
+          </div>
+          <div className="dim" style={{ fontSize: 11 }}>Клик — скопировать, Esc — отмена</div>
+        </div>
+      )}
+      {!pt && (
+        <div className="shot-hint glass" style={{ position: "fixed", top: 20, left: "50%", transform: "translateX(-50%)", padding: "8px 14px", borderRadius: 12 }}>
+          <L name="Pipette" size={15} /> Наведи на любой пиксель и кликни
+        </div>
+      )}
     </div>
   );
 }

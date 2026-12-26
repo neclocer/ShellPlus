@@ -8,6 +8,11 @@ import type { Action, GridBlock, MediaState } from "../../lib/types";
 import { clock, fmtTime, useFrame, useNow } from "../../lib/util";
 import { weatherInfo } from "../../lib/weather";
 import { timerLeft, useTimer } from "./timer";
+import { Visualizer } from "../../components/Visualizer";
+import { profilesApi, useProfiles } from "../../lib/profiles";
+import { ControlBlock } from "./ControlTab";
+import { useStats } from "../../lib/stats";
+import type { Stats } from "../../lib/types";
 
 export function run(action: Action) {
   api.runAction(action).catch((e) => api.log("warn", String(e)));
@@ -247,6 +252,63 @@ function ClockBlock() {
   );
 }
 
+function VisualizerBlock() {
+  const media = useApp((s) => s.media);
+  const style = useApp((s) => s.config?.music.visualizer_style ?? "bars");
+  return (
+    <div className="vis-block">
+      <Visualizer who="island" style={style} bars={32} active={!!media?.playing} cover={media?.cover} />
+      {!media?.playing && <div className="block-empty" style={{ position: "absolute", inset: 0 }}><L name="AudioWaveform" size={22} /><span className="dim" style={{ fontSize: 12 }}>Включи музыку</span></div>}
+    </div>
+  );
+}
+
+function ProfilesBlock() {
+  const { list, active, setActive } = useProfiles();
+  if (list.length === 0)
+    return (
+      <div className="block-empty">
+        <L name="Layers" size={22} />
+        <button className="btn small" onClick={() => api.openWindow("settings", "profiles")}>Создать профиль</button>
+      </div>
+    );
+  return (
+    <div className="profiles-block">
+      {list.map((p) => (
+        <motion.button key={p.id} className={"profile-chip" + (p.id === active ? " on" : "")} whileTap={{ scale: 0.94 }} onClick={() => (setActive(p.id), profilesApi.apply(p.id).catch((e) => api.log("warn", String(e))))} style={p.color ? { ["--pc" as string]: p.color } : undefined}>
+          <span style={{ color: p.color || undefined }}><L name={p.icon || "Layers"} size={20} /></span>
+          <span className="ellipsis" style={{ maxWidth: 70 }}>{p.name}</span>
+        </motion.button>
+      ))}
+    </div>
+  );
+}
+
+export function LoadBars({ stats }: { stats: Stats | null }) {
+  const rows: [string, number | null][] = [
+    ["ЦП", stats ? stats.cpu / 100 : 0],
+    ["ГП", stats?.gpu == null ? null : stats.gpu / 100],
+    ["ОЗУ", stats ? stats.mem_used / Math.max(1, stats.mem_total) : 0],
+  ];
+  return (
+    <div className="load-block">
+      {rows.map(([k, v]) => (
+        <div key={k} className="cc-meter">
+          <div className="row" style={{ justifyContent: "space-between", fontSize: 11.5 }}>
+            <span className="dim">{k}</span>
+            <span className="num">{v === null ? "нет данных" : Math.round(v * 100) + "%"}</span>
+          </div>
+          <div className="cc-bar"><i style={{ width: `${(v ?? 0) * 100}%`, background: (v ?? 0) > 0.85 ? "var(--err)" : undefined }} /></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function LoadBlock() {
+  return <LoadBars stats={useStats()} />;
+}
+
 export const BLOCKS: Record<string, { name: string; icon: string; render: () => ReactNode; min: [number, number] }> = {
   player: { name: "Плеер", icon: "Music", render: () => <PlayerBlock />, min: [3, 2] },
   timer: { name: "Таймер", icon: "Timer", render: () => <TimerBlock />, min: [2, 1] },
@@ -255,6 +317,10 @@ export const BLOCKS: Record<string, { name: string; icon: string; render: () => 
   apps: { name: "Закреплённые программы", icon: "LayoutGrid", render: () => <AppsBlock />, min: [2, 1] },
   weather: { name: "Погода", icon: "CloudSun", render: () => <WeatherBlock />, min: [2, 1] },
   clock: { name: "Часы", icon: "Clock", render: () => <ClockBlock />, min: [2, 1] },
+  visualizer: { name: "Визуализатор музыки", icon: "AudioWaveform", render: () => <VisualizerBlock />, min: [2, 1] },
+  profiles: { name: "Профили", icon: "Layers", render: () => <ProfilesBlock />, min: [2, 1] },
+  load: { name: "Нагрузка ЦП, ГП, ОЗУ", icon: "Gauge", render: () => <LoadBlock />, min: [2, 1] },
+  control: { name: "Быстрые переключатели", icon: "Wifi", render: () => <ControlBlock />, min: [2, 1] },
 };
 
 export function HomeGrid({ blocks }: { blocks: GridBlock[] }) {

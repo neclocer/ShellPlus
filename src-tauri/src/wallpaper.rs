@@ -40,7 +40,8 @@ pub fn apply(app: &AppHandle) {
     let (scene_audio,) = {
         let st = app.state::<AppState>();
         let c = st.config.read();
-        (c.get_bool("wallpaper", "enabled") && c.get_str("wallpaper", "kind") == "scene" && c.get_bool("wallpaper", "react_to_music"),)
+        let kind = c.get_str("wallpaper", "kind");
+        (c.get_bool("wallpaper", "enabled") && (kind == "visualizer" || (matches!(kind.as_str(), "scene" | "shader") && c.get_bool("wallpaper", "react_to_music"))),)
     };
     crate::audio::set_active(app, scene_audio);
     if enabled(app) {

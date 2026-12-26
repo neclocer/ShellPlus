@@ -9,6 +9,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, S
 pub enum Binding {
     Wheel { hotkey: String, wheels: Vec<(String, Vec<String>)> },
     Builtin(String),
+    Profile(String),
 }
 
 pub fn parse(hotkey: &str) -> Result<Shortcut, String> {
@@ -70,11 +71,25 @@ pub fn register_all(app: &AppHandle) {
         }
     }
 
+    for (id, hk) in crate::profiles::hotkeys() {
+        match parse(&hk) {
+            Ok(sc) => {
+                if bindings.contains_key(&sc.id()) {
+                    errors.push(format!("Хоткей «{hk}» профиля уже занят"));
+                } else {
+                    bindings.insert(sc.id(), (sc, Binding::Profile(id)));
+                }
+            }
+            Err(e) => errors.push(e),
+        }
+    }
+
     let mut sig: Vec<String> = bindings
         .iter()
         .map(|(id, (_, b))| match b {
             Binding::Wheel { hotkey, wheels } => format!("{id}:{hotkey}:{wheels:?}"),
             Binding::Builtin(n) => format!("{id}:{n}"),
+            Binding::Profile(p) => format!("{id}:profile:{p}"),
         })
         .collect();
     sig.sort();
@@ -91,6 +106,7 @@ pub fn register_all(app: &AppHandle) {
             let name = match b {
                 Binding::Wheel { hotkey, .. } => hotkey.clone(),
                 Binding::Builtin(n) => n.clone(),
+                Binding::Profile(p) => format!("профиль {p}"),
             };
             errors.push(format!("Хоткей «{name}» занят другой программой: {e}"));
         }
@@ -132,6 +148,14 @@ pub fn handle(app: &AppHandle, _sc: &Shortcut, ev: ShortcutEvent) {
                 let action = crate::actions::Action::Builtin { name, arg: None };
                 if let Err(e) = crate::actions::run(&app, action).await {
                     let _ = app.emit("island://notify", serde_json::json!({"kind": "error", "title": "Хоткей", "body": e}));
+                }
+            });
+        }
+        (Binding::Profile(id), ShortcutState::Pressed) => {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                if let Err(e) = crate::profiles::apply(&app, &id) {
+                    let _ = app.emit("island://notify", serde_json::json!({"kind": "error", "title": "Профиль", "body": e}));
                 }
             });
         }

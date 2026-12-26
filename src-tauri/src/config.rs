@@ -4,11 +4,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const CONFIG_VERSION: i64 = 1;
+pub const CONFIG_VERSION: i64 = 2;
 
 pub const SECTIONS: &[&str] = &[
     "general", "island", "music", "weather", "servers", "dock", "widgets", "wallpaper", "clipboard",
-    "screenshots", "mascot", "mods",
+    "screenshots", "mascot", "mods", "launcher",
 ];
 
 pub fn config_dir() -> PathBuf {
@@ -38,13 +38,19 @@ pub fn default_section(name: &str) -> Value {
             "update_url": "https://raw.githubusercontent.com/neclocer/ShellPlus/main/update.json",
             "auto_update_check": true,
             "font": "Segoe UI Variable",
+            "dnd": false,
+            "dnd_windows": true,
             "light_from": "07:00",
             "dark_from": "19:00",
             "hotkeys": {
                 "clipboard": "Alt+V",
                 "screenshot": "Alt+Shift+S",
                 "theme_toggle": "",
-                "island_toggle": ""
+                "island_toggle": "",
+                "launcher": "Alt+Space",
+                "color_picker": "",
+                "dnd_toggle": "",
+                "profile_next": ""
             }
         }),
         "island" => json!({
@@ -67,7 +73,10 @@ pub fn default_section(name: &str) -> Value {
                 "time": true, "weather": true, "music": true,
                 "timer": true, "mascot": false, "server": false
             },
-            "tabs": ["home", "music", "weather", "clipboard", "servers"],
+            "tabs": ["home", "control", "music", "weather", "notifications", "clipboard", "servers"],
+            "visualizer": true,
+            "season": "auto",
+            "style": "default",
             "home": [
                 {"id": "player", "kind": "player", "x": 0, "y": 0, "w": 4, "h": 2},
                 {"id": "timer", "kind": "timer", "x": 4, "y": 0, "w": 2, "h": 1},
@@ -84,7 +93,9 @@ pub fn default_section(name: &str) -> Value {
             "lyrics_offset_ms": 0,
             "lyrics_position": "bottom-left",
             "lyrics_size": 34,
-            "track_cards": true
+            "track_cards": true,
+            "visualizer": true,
+            "visualizer_style": "bars"
         }),
         "weather" => json!({
             "enabled": true,
@@ -113,7 +124,9 @@ pub fn default_section(name: &str) -> Value {
             "show_running": true,
             "show_start": true,
             "show_system": true,
-            "show_seconds": false
+            "show_seconds": false,
+            "previews": true,
+            "start_launcher": true
         }),
         "widgets" => json!({
             "enabled": false,
@@ -137,7 +150,9 @@ pub fn default_section(name: &str) -> Value {
             "pause_covered": true,
             "pause_battery": true,
             "react_to_music": true,
-            "mute": true
+            "mute": true,
+            "visualizer_style": "circle",
+            "visualizer_bg": "cover"
         }),
         "clipboard" => json!({
             "enabled": true,
@@ -150,6 +165,11 @@ pub fn default_section(name: &str) -> Value {
             "upload_server": "",
             "upload_dir": "",
             "upload_url": ""
+        }),
+        "launcher" => json!({
+            "search_url": "https://www.google.com/search?q=",
+            "max_results": 40,
+            "show_windows": true
         }),
         "mods" => json!({
             "enabled": [],
@@ -175,6 +195,25 @@ pub fn default_section(name: &str) -> Value {
     v
 }
 
+pub fn migrate(name: &str, from: i64, v: &mut Value) {
+    if from < 2 && name == "island" {
+        if let Some(tabs) = v.get_mut("tabs").and_then(|t| t.as_array_mut()) {
+            let has = |t: &Vec<Value>, s: &str| t.iter().any(|x| x.as_str() == Some(s));
+            if !has(tabs, "control") {
+                let at = tabs.iter().position(|x| x.as_str() == Some("home")).map(|i| i + 1).unwrap_or(0);
+                tabs.insert(at, json!("control"));
+            }
+            if !has(tabs, "notifications") {
+                let at = tabs.iter().position(|x| x.as_str() == Some("clipboard")).unwrap_or(tabs.len());
+                tabs.insert(at, json!("notifications"));
+            }
+        }
+    }
+    if let Value::Object(m) = v {
+        m.insert("version".into(), json!(CONFIG_VERSION));
+    }
+}
+
 pub fn merge(base: &mut Value, over: &Value) {
     match (base, over) {
         (Value::Object(b), Value::Object(o)) => {
@@ -191,7 +230,7 @@ pub fn merge(base: &mut Value, over: &Value) {
     }
 }
 
-fn strip_nulls(v: &Value) -> Value {
+pub fn strip_nulls(v: &Value) -> Value {
     match v {
         Value::Object(m) => {
             let mut out = Map::new();
@@ -231,7 +270,11 @@ impl Config {
             let path = dir.join(format!("{name}.toml"));
             if path.exists() {
                 match read_toml(&path) {
-                    Ok(v) => merge(&mut value, &v),
+                    Ok(v) => {
+                        let from = v.get("version").and_then(|x| x.as_i64()).unwrap_or(1);
+                        merge(&mut value, &v);
+                        migrate(name, from, &mut value);
+                    }
                     Err(e) => errors.push(ConfigError { file: path.display().to_string(), message: e }),
                 }
             }
@@ -309,7 +352,7 @@ impl Config {
     }
 }
 
-fn parse_toml(text: &str) -> Result<Value, String> {
+pub fn parse_toml(text: &str) -> Result<Value, String> {
     let t: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
     serde_json::to_value(t).map_err(|e| e.to_string())
 }
@@ -341,6 +384,16 @@ mod tests {
         assert_eq!(base["custom_field"], 5);
         assert_eq!(base["show"]["time"], false);
         assert_eq!(base["show"]["weather"], true);
+    }
+
+    #[test]
+    fn migrate_adds_new_island_tabs_once() {
+        let mut v = json!({"tabs": ["home", "music", "clipboard"]});
+        migrate("island", 1, &mut v);
+        assert_eq!(v["tabs"], json!(["home", "control", "music", "notifications", "clipboard"]));
+        let mut w = json!({"tabs": ["music"], "version": 2});
+        migrate("island", 2, &mut w);
+        assert_eq!(w["tabs"], json!(["music"]));
     }
 
     #[test]

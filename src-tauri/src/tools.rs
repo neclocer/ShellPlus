@@ -452,3 +452,17 @@ mod tests {
         assert_eq!(super::civil_from_days(20_810), (2026, 12, 23));
     }
 }
+
+#[tauri::command]
+pub async fn shot_pick(app: AppHandle, hex: String) -> R<()> {
+    let ok = hex.len() == 7 && hex.starts_with('#') && hex[1..].chars().all(|c| c.is_ascii_hexdigit());
+    if !ok {
+        return Err("Неверный цвет".into());
+    }
+    if let Some(w) = app.get_webview_window("shot") {
+        let _ = w.hide();
+    }
+    set_clipboard_text(&app, &hex)?;
+    let _ = app.emit("island://notify", json!({"kind": "color", "icon": "Pipette", "title": format!("Цвет {hex}"), "body": "Скопирован в буфер"}));
+    Ok(())
+}

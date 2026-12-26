@@ -144,6 +144,8 @@ export interface Config {
     update_url?: string;
     auto_update_check?: boolean;
     hotkeys: Record<string, string>;
+    dnd?: boolean;
+    dnd_windows?: boolean;
     [k: string]: unknown;
   };
   island: {
@@ -166,6 +168,9 @@ export interface Config {
     tabs: string[];
     home: GridBlock[];
     pinned_apps: PinnedApp[];
+    visualizer?: boolean;
+    season?: "auto" | "off" | "newyear" | "winter" | "spring" | "summer" | "autumn";
+    style?: "default" | "liquid" | "outline";
     [k: string]: unknown;
   };
   music: {
@@ -176,6 +181,8 @@ export interface Config {
     lyrics_position: "bottom-left" | "bottom-center" | "center";
     lyrics_size: number;
     track_cards: boolean;
+    visualizer?: boolean;
+    visualizer_style?: string;
     [k: string]: unknown;
   };
   weather: {
@@ -206,6 +213,8 @@ export interface Config {
     show_start?: boolean;
     show_system?: boolean;
     show_seconds?: boolean;
+    previews?: boolean;
+    start_launcher?: boolean;
     [k: string]: unknown;
   };
   widgets: {
@@ -218,7 +227,9 @@ export interface Config {
   };
   wallpaper: {
     enabled: boolean;
-    kind: "video" | "image" | "shader" | "html" | "scene";
+    kind: "video" | "image" | "shader" | "html" | "scene" | "visualizer";
+    visualizer_style?: string;
+    visualizer_bg?: "cover" | "accent" | "dark";
     path: string;
     shader: string;
     we?: { title: string; properties: Record<string, WeProp>; values: Record<string, unknown>; skipped: Record<string, number>; layers: number } | null;
@@ -242,6 +253,12 @@ export interface Config {
     peek: boolean;
     fps_active: number;
     fps_idle: number;
+    [k: string]: unknown;
+  };
+  launcher: {
+    search_url: string;
+    max_results: number;
+    show_windows?: boolean;
     [k: string]: unknown;
   };
   mods: {
@@ -269,4 +286,52 @@ export interface WeProp {
   min?: number;
   max?: number;
   step?: number;
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  hotkey: string;
+  sections: string[];
+  created: number;
+  wallpaper_kind?: string;
+  wallpaper_on?: boolean | null;
+  theme?: string;
+  accent?: string;
+}
+
+export interface Note {
+  id: number;
+  kind: string;
+  title: string;
+  body: string;
+  icon?: string | null;
+  at: number;
+  read: boolean;
+}
+
+export interface LaunchEntry {
+  kind: string;
+  title: string;
+  subtitle: string;
+  target: string;
+  aumid?: string | null;
+  icon?: string | null;
+  score: number;
+}
+
+export interface Stats {
+  cpu: number;
+  mem_used: number;
+  mem_total: number;
+  rx: number;
+  tx: number;
+  gpu?: number | null;
+  cores?: number;
+  disks?: { name: string; total: number; free: number }[] | null;
+  battery?: number | null;
+  on_battery?: boolean;
+  uptime?: number;
 }

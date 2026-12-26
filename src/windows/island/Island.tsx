@@ -13,12 +13,18 @@ import "./island.css";
 import { MusicTab, WeatherTab } from "./tabs";
 import { chime, timerLeft, useTimer } from "./timer";
 import { ModHost } from "../../components/ModHost";
+import { Visualizer } from "../../components/Visualizer";
+import { Decor, seasonFor } from "./Decor";
 
 const ClipboardTab = lazy(() => import("./ClipboardTab"));
 const ServersTab = lazy(() => import("./ServersTab"));
+const ControlTab = lazy(() => import("./ControlTab").then((m) => ({ default: m.ControlTab })));
+const NotificationsTab = lazy(() => import("./NotificationsTab").then((m) => ({ default: m.NotificationsTab })));
 
 const TAB_NAMES: Record<string, { label: string; icon: string }> = {
   home: { label: "Главная", icon: "House" },
+  control: { label: "Пункт", icon: "Gauge" },
+  notifications: { label: "Уведомления", icon: "Bell" },
   music: { label: "Музыка", icon: "Music" },
   weather: { label: "Погода", icon: "CloudSun" },
   clipboard: { label: "Буфер", icon: "Clipboard" },
@@ -58,7 +64,15 @@ export default function Island() {
     cardRef.current = next;
     setCard(next);
   };
+  const unread = useRef(0);
+  const [badge, setBadge] = useState(0);
   const pushCard = (c: Omit<Card, "id">) => {
+    if (inTauri && c.kind !== "track") invoke("notif_add", { kind: c.kind, title: c.title, body: c.body ?? null, icon: c.icon ?? null }).catch(() => {});
+    const cfgNow = useApp.getState().config;
+    if (cfgNow?.general.dnd && c.kind !== "error") {
+      if (c.kind !== "track") setBadge(++unread.current);
+      return;
+    }
     queue.current.push({ ...c, id: cardId.current++ });
     if (queue.current.length > 5) queue.current.splice(0, queue.current.length - 5);
     if (!cardRef.current) showNext();
@@ -90,6 +104,15 @@ export default function Island() {
         pushCard({ kind: "error", title: "Ошибка в файле настроек", body: `${errs[0]?.file?.split(/[\\/]/).pop()}: ${errs[0]?.message}` }),
       ),
     );
+    un.push(
+      on<string>("island://open-tab", (t) => {
+        setYielding(false);
+        setTab(t);
+        setExpanded(true);
+        clearTimeout(timers.current.close);
+      }),
+    );
+    un.push(on("notif://read", () => (unread.current = 0, setBadge(0))));
     const local = (e: Event) => pushCard((e as CustomEvent<IslandNotify>).detail);
     window.addEventListener("island-card", local);
     return () => {
@@ -214,6 +237,7 @@ export default function Island() {
     h = isl.collapsed_height;
     r = h / 2;
   }
+  const season = seasonFor(isl.season);
   const justify = isl.position === "left" ? "flex-start" : isl.position === "right" ? "flex-end" : "center";
   const bottom = isl.position === "bottom";
   const pad = thin ? 0 : isl.offset_y;
@@ -223,7 +247,7 @@ export default function Island() {
       <ModHost target="island" />
       <motion.div
         ref={islandRef}
-        className={"island glass" + (expanded ? " open" : "") + (thin ? " thin" : "") + (dragging ? " dragging" : "")}
+        className={"island glass" + (expanded ? " open" : "") + (thin ? " thin" : "") + (dragging ? " dragging" : "") + (isl.style && isl.style !== "default" ? " style-" + isl.style : "")}
         onMouseEnter={onEnter}
         onMouseLeave={onLeave}
         onPointerDown={onPointerDown}
@@ -240,6 +264,7 @@ export default function Island() {
         }}
         transition={card && !expanded ? CARD_SPRING : SPRING}
       >
+        {season && !thin && <Decor season={season} width={w} height={h} open={expanded} />}
         <AnimatePresence mode="popLayout" initial={false}>
           {expanded ? (
             <motion.div
@@ -252,11 +277,12 @@ export default function Island() {
               <div className="island-head">
                 <div className="island-tabs">
                   {tabs.map((t) => (
-                    <button key={t} className={"island-tab" + (t === tab ? " on" : "")} onClick={() => setTab(t)}>
+                    <button key={t} className={"island-tab" + (t === tab ? " on" : "")} onClick={() => (setTab(t), t === "notifications" && (unread.current = 0, setBadge(0)))}>
                       {t === tab && <motion.span layoutId="tabpill" className="tab-pill" transition={SPRING} />}
                       <span className="tab-label">
                         <L name={TAB_NAMES[t].icon} size={15} />
                         {TAB_NAMES[t].label}
+                        {t === "notifications" && badge > 0 && <span className="tab-badge">{badge}</span>}
                       </span>
                     </button>
                   ))}
@@ -283,6 +309,8 @@ export default function Island() {
                       {tab === "weather" && <WeatherTab />}
                       {tab === "clipboard" && <ClipboardTab />}
                       {tab === "servers" && <ServersTab />}
+                      {tab === "control" && <ControlTab />}
+                      {tab === "notifications" && <NotificationsTab />}
                     </Suspense>
                   </motion.div>
                 </AnimatePresence>
@@ -312,7 +340,7 @@ export default function Island() {
               animate={{ opacity: 1, transition: { delay: 0.05 } }}
               exit={{ opacity: 0, transition: { duration: 0.06 } }}
             >
-              <Collapsed media={media} weather={weather} timerActive={timerActive} />
+              <Collapsed media={media} weather={weather} timerActive={timerActive} badge={badge} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -330,8 +358,10 @@ function HeadClock() {
   );
 }
 
-function Collapsed({ media, weather, timerActive }: { media: MediaState | null; weather: ReturnType<typeof useApp.getState>["weather"]; timerActive: boolean }) {
+function Collapsed({ media, weather, timerActive, badge }: { media: MediaState | null; weather: ReturnType<typeof useApp.getState>["weather"]; timerActive: boolean; badge: number }) {
   const isl = useApp((s) => s.config!.island);
+  const music = useApp((s) => s.config!.music);
+  const dnd = useApp((s) => !!s.config!.general.dnd);
   const now = useNow();
   const timer = useTimer();
   useFrame(timerActive && !!timer.endAt, 2);
@@ -346,13 +376,18 @@ function Collapsed({ media, weather, timerActive }: { media: MediaState | null; 
         </span>
       )}
       <span className="spacer" />
-      {playing && (
+      {playing && (isl.visualizer !== false && music?.visualizer !== false ? (
+        <span className="c-vis" title={`${media!.artist} — ${media!.title}`}>
+          <Visualizer who="island" style="bars" bars={7} fps={30} />
+        </span>
+      ) : (
         <span className="eq" title={`${media!.artist} — ${media!.title}`}>
           {[0, 1, 2, 3].map((i) => (
             <i key={i} style={{ animationDelay: `${i * 0.13}s` }} />
           ))}
         </span>
-      )}
+      ))}
+      {dnd && <span className="c-dnd" title="Не беспокоить"><L name="BellOff" size={13} />{badge > 0 && <b className="num">{badge}</b>}</span>}
       {isl.show.weather && weather && (
         <span className="c-weather num">
           <L name={weatherInfo(weather.code, weather.is_day).icon} size={15} />
