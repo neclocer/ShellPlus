@@ -5,7 +5,11 @@ import { useHitRects } from "../lib/hit";
 import { api, inTauri, on } from "../lib/ipc";
 import { srv } from "../lib/servers";
 import { startStore, useApp } from "../lib/store";
-import type { GridBlock } from "../lib/types";
+import type { GridBlock, Stats } from "../lib/types";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { Visualizer } from "../components/Visualizer";
+import { LoadBars } from "./island/blocks";
+import { renderTemplate, WORLD_ZONES } from "../lib/template";
 import { clock, fmtTime, useFrame, useNow } from "../lib/util";
 import { weatherInfo } from "../lib/weather";
 import { chime, timerLeft, useTimer } from "./island/timer";
@@ -16,13 +20,6 @@ const CELL = 120;
 const GAP = 12;
 const MARGIN = 28;
 
-interface Stats {
-  cpu: number;
-  mem_used: number;
-  mem_total: number;
-  rx: number;
-  tx: number;
-}
 
 const KINDS: Record<string, { name: string; icon: string; size: [number, number] }> = {
   clock: { name: "Часы", icon: "Clock", size: [2, 1] },
@@ -34,6 +31,14 @@ const KINDS: Record<string, { name: string; icon: string; size: [number, number]
   note: { name: "Заметка", icon: "StickyNote", size: [2, 2] },
   music: { name: "Музыка", icon: "Music", size: [2, 1] },
   pixel: { name: "Точечный значок", icon: "Grid3x3", size: [1, 1] },
+  load: { name: "ЦП, ГП, ОЗУ", icon: "Gauge", size: [2, 1] },
+  calendar: { name: "Календарь", icon: "CalendarDays", size: [2, 2] },
+  countdown: { name: "Обратный отсчёт", icon: "Hourglass", size: [2, 1] },
+  photo: { name: "Фото", icon: "Image", size: [2, 2] },
+  disks: { name: "Диски", icon: "HardDrive", size: [2, 1] },
+  visualizer: { name: "Визуализатор", icon: "AudioWaveform", size: [2, 1] },
+  worldclock: { name: "Мировое время", icon: "Globe2", size: [2, 1] },
+  custom: { name: "Свой виджет", icon: "WandSparkles", size: [2, 1] },
 };
 
 export default function Widgets() {
@@ -108,7 +113,7 @@ export default function Widgets() {
             <WidgetBody b={b} stats={stats} />
             {edit && (
               <div className="wtools">
-                {([[1, 1], [2, 1], [2, 2]] as const).map(([w, h]) => (
+                {([[1, 1], [2, 1], [2, 2], [3, 2], [4, 2]] as const).map(([w, h]) => (
                   <button
                     key={`${w}${h}`}
                     className={b.w === w && b.h === h ? "on" : ""}
@@ -170,6 +175,22 @@ function WidgetBody({ b, stats }: { b: GridBlock; stats: Stats | null }) {
       return <MusicW />;
     case "pixel":
       return <PixelW b={b} />;
+    case "load":
+      return <LoadBars stats={stats} />;
+    case "calendar":
+      return <CalendarW />;
+    case "countdown":
+      return <CountdownW b={b} />;
+    case "photo":
+      return <PhotoW b={b} />;
+    case "disks":
+      return <DisksW stats={stats} />;
+    case "visualizer":
+      return <VisW />;
+    case "worldclock":
+      return <WorldClockW b={b} />;
+    case "custom":
+      return <CustomW b={b} stats={stats} />;
     default:
       return null;
   }
@@ -390,5 +411,130 @@ function PixelW({ b }: { b: GridBlock }) {
     <button className="pixel" onClick={next} title="Нажми, чтобы сменить значок">
       {g.map((row, y) => row.split("").map((c, x) => <i key={`${x}-${y}`} className={c === "1" ? "on" : ""} />))}
     </button>
+  );
+}
+
+function CalendarW() {
+  const now = useNow();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const first = (new Date(y, m, 1).getDay() + 6) % 7;
+  const days = new Date(y, m + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  return (
+    <div className="w-pad col" style={{ height: "100%", gap: 4 }}>
+      <div style={{ fontWeight: 650, textTransform: "capitalize" }}>{now.toLocaleDateString("ru-RU", { month: "long", year: "numeric" })}</div>
+      <div className="w-cal">
+        {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((d) => <span key={d} className="dim">{d}</span>)}
+        {cells.map((d, i) => <span key={i} className={d === now.getDate() ? "today" : ""}>{d ?? ""}</span>)}
+      </div>
+    </div>
+  );
+}
+
+function CountdownW({ b }: { b: GridBlock }) {
+  const now = useNow(1000);
+  const nextNY = new Date(now.getFullYear() + 1, 0, 1);
+  const target = (b.date as string) ? new Date(b.date as string) : nextNY;
+  const title = (b.title as string) || (b.date ? "До события" : "До Нового года");
+  const ms = target.getTime() - now.getTime();
+  const d = Math.floor(ms / 86_400_000);
+  const h = Math.floor((ms % 86_400_000) / 3_600_000);
+  const mi = Math.floor((ms % 3_600_000) / 60_000);
+  const s = Math.floor((ms % 60_000) / 1000);
+  return (
+    <div className="w-pad col" style={{ justifyContent: "center", height: "100%", gap: 4 }}>
+      <div className="dim ellipsis" style={{ fontSize: 12.5 }}>{title}</div>
+      {ms <= 0 ? (
+        <div style={{ fontSize: 26, fontWeight: 700 }}>Наступило!</div>
+      ) : (
+        <div className="row num" style={{ gap: 10, alignItems: "baseline" }}>
+          <span><b style={{ fontSize: 30 }}>{d}</b> <span className="dim">дн</span></span>
+          <span><b style={{ fontSize: 22 }}>{String(h).padStart(2, "0")}:{String(mi).padStart(2, "0")}</b><span className="dim" style={{ fontSize: 13 }}>:{String(s).padStart(2, "0")}</span></span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PhotoW({ b }: { b: GridBlock }) {
+  const path = (b.path as string) || "";
+  if (!path) return <div className="w-pad dim col" style={{ justifyContent: "center", height: "100%", alignItems: "center", gap: 6 }}><L name="Image" size={22} />Выбери фото в настройках виджетов</div>;
+  const src = inTauri ? convertFileSrc(path) : path;
+  return <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit", display: "block" }} />;
+}
+
+function gb(n: number) {
+  return n >= 1e12 ? `${(n / 1e12).toFixed(1)} ТБ` : `${Math.round(n / 1e9)} ГБ`;
+}
+
+function DisksW({ stats }: { stats: Stats | null }) {
+  const disks = stats?.disks ?? [];
+  if (disks.length === 0) return <div className="w-pad dim">Диски появятся через пару секунд</div>;
+  return (
+    <div className="w-pad col" style={{ gap: 7, height: "100%", justifyContent: "center", overflow: "hidden" }}>
+      {disks.slice(0, 4).map((d) => {
+        const used = 1 - d.free / Math.max(1, d.total);
+        return (
+          <div key={d.name} className="cc-meter">
+            <div className="row" style={{ justifyContent: "space-between", fontSize: 11.5 }}>
+              <span className="mono">{d.name}</span>
+              <span className="dim num">свободно {gb(d.free)} из {gb(d.total)}</span>
+            </div>
+            <div className="cc-bar"><i style={{ width: `${used * 100}%`, background: used > 0.9 ? "var(--err)" : undefined }} /></div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function VisW() {
+  const media = useApp((s) => s.media);
+  const style = useApp((s) => s.config?.music.visualizer_style ?? "bars");
+  return (
+    <div style={{ position: "absolute", inset: 0, borderRadius: "inherit", overflow: "hidden" }}>
+      <Visualizer who="widgets" style={style} bars={32} active={!!media?.playing} />
+      {!media?.playing && <div className="w-pad dim row" style={{ position: "absolute", inset: 0 }}><L name="AudioWaveform" size={18} /> Музыка не играет</div>}
+    </div>
+  );
+}
+
+const ZONES = WORLD_ZONES;
+
+function WorldClockW({ b }: { b: GridBlock }) {
+  const now = useNow(1000 * 30);
+  const zones = ((b.zones as string[]) ?? ["Europe/Moscow", "Europe/London", "America/New_York"]).slice(0, b.w > 2 ? 4 : 3);
+  return (
+    <div className="w-pad row" style={{ justifyContent: "space-around", height: "100%" }}>
+      {zones.map((tz) => {
+        let t = "—";
+        try {
+          t = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: tz });
+        } catch {
+          /* bad zone */
+        }
+        return (
+          <div key={tz} className="col" style={{ alignItems: "center", gap: 2 }}>
+            <span className="num" style={{ fontSize: 22, fontWeight: 650 }}>{t}</span>
+            <span className="dim" style={{ fontSize: 11 }}>{ZONES.find((z) => z.tz === tz)?.label ?? tz.split("/").pop()?.replace("_", " ")}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function CustomW({ b, stats }: { b: GridBlock; stats: Stats | null }) {
+  const now = useNow(1000);
+  const media = useApp((s) => s.media);
+  const weather = useApp((s) => s.weather);
+  const text = renderTemplate((b.template as string) || "{time}\n{weekday}, {date}", { now, media, weather, stats });
+  const size = (b.size as number) || 22;
+  const align = (b.align as "left" | "center" | "right") || "left";
+  return (
+    <div className="w-pad" style={{ height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", textAlign: align, whiteSpace: "pre-wrap", fontSize: size, fontWeight: (b.bold as boolean) ? 700 : 500, lineHeight: 1.25, color: (b.color as string) || undefined, overflow: "hidden" }}>
+      {text}
+    </div>
   );
 }

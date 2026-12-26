@@ -79,6 +79,7 @@ pub async fn start_screenshot(app: &AppHandle, mode: &str) -> R<()> {
     };
     let _ = win.set_position(PhysicalPosition::new(meta.x, meta.y));
     let _ = win.set_size(PhysicalSize::new(meta.width, meta.height));
+    crate::windows_mgr::set_memory_low(&win, false);
     let _ = win.emit_to("shot", "shot://open", &meta);
     Ok(())
 }
@@ -118,6 +119,7 @@ pub async fn clip_image_bytes(id: String, app_h: tauri::AppHandle) -> R<tauri::i
 pub async fn shot_cancel(app: AppHandle) {
     if let Some(w) = app.get_webview_window("shot") {
         let _ = w.hide();
+        crate::windows_mgr::set_memory_low(&w, true);
     }
 }
 

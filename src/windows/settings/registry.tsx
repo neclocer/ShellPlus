@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ModsSettings } from "./mods";
 import { ServersSettings } from "./servers";
+import { LauncherSettings, ProfilesSettings } from "./profiles";
 import { DockSettings, ToolsSettings, WallpaperSettings, WidgetsSettings, MascotSettings } from "./sections";
 import { About, Appearance, General, IslandSettings, MusicSettings, WeatherSettings, Welcome, WheelsSection } from "./sections";
 
@@ -18,9 +19,11 @@ export const SECTIONS: SectionDef[] = [
   { id: "welcome", title: "Начало", icon: "Sparkles", render: () => <Welcome /> },
   { id: "appearance", title: "Вид и темы", icon: "Palette", render: () => <Appearance /> },
   { id: "general", title: "Общие", icon: "Settings2", render: () => <General /> },
+  { id: "profiles", title: "Профили", icon: "Layers", render: () => <ProfilesSettings /> },
   { id: "g-modules", title: "Модули", icon: "", render: () => null, group: true },
   { id: "island", title: "Остров", icon: "PanelTop", render: () => <IslandSettings /> },
   { id: "wheels", title: "Круговые меню", icon: "Network", render: () => <WheelsSection /> },
+  { id: "launcher", title: "Поиск (Alt+Space)", icon: "Search", render: () => <LauncherSettings /> },
   { id: "music", title: "Музыка", icon: "Music", render: () => <MusicSettings /> },
   { id: "weather", title: "Погода", icon: "CloudSun", render: () => <WeatherSettings /> },
   { id: "servers", title: "Серверы", icon: "Server", render: () => <ServersSettings /> },

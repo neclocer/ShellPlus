@@ -391,13 +391,13 @@ fn extras(app: &AppHandle) -> Vec<Entry> {
             score: 0,
         });
     }
+    let show_windows = app.state::<crate::AppState>().config.read().get("launcher", "show_windows").as_bool().unwrap_or(true);
     for w in crate::winutil::list_windows() {
-        if w.title.is_empty() {
+        if !show_windows || w.title.is_empty() {
             continue;
         }
         v.push(Entry { kind: "window".into(), title: w.title.clone(), subtitle: format!("Открытое окно · {}", Path::new(&w.exe).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()), target: w.hwnd.to_string(), aumid: w.aumid.clone(), icon: Some(w.exe.clone()), score: 0 });
     }
-    let _ = app;
     v
 }
 

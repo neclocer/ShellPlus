@@ -19,3 +19,6 @@
 /* Стиль «точки»: всё как на точечном дисплее */
 .widgets-stage.dots .widget { background-image: radial-gradient(circle, rgb(255 255 255 / 0.06) 1px, transparent 1.2px); background-size: 6px 6px; }
 .widgets-stage.dots .w-clock { font-family: var(--mono); letter-spacing: 0.04em; text-shadow: 0 0 10px rgb(var(--accent-rgb) / 0.6); }
+.w-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 12px; flex: 1; align-content: space-evenly; }
+.w-cal span { padding: 2px 0; border-radius: 7px; font-variant-numeric: tabular-nums; }
+.w-cal span.today { background: var(--accent); color: #fff; font-weight: 700; }

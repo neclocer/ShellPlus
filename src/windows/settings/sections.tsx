@@ -8,11 +8,13 @@ import { HotkeyInput, Seg, SettingRow, Slider, Toggle, toast } from "../../compo
 import { api, inTauri, invoke } from "../../lib/ipc";
 import { useApp } from "../../lib/store";
 import { PRESET_LIST } from "../../lib/theme";
-import type { Config, Place, PinnedApp, WeProp } from "../../lib/types";
+import type { Config, GridBlock, Place, PinnedApp, WeProp } from "../../lib/types";
+import { renderTemplate, TEMPLATE_TOKENS, WORLD_ZONES } from "../../lib/template";
 import { useDebounced } from "../../lib/util";
 import { weatherInfo } from "../../lib/weather";
 import { BLOCKS } from "../island/blocks";
 import { ColorRow, IconPicker } from "../editor/Inspector";
+import { VIS_STYLES, Visualizer } from "../../components/Visualizer";
 
 export function useSection<K extends keyof Config>(name: K) {
   const value = useApp((s) => s.config![name]);
@@ -173,6 +175,10 @@ const HOTKEY_NAMES: Record<string, string> = {
   screenshot: "Скриншот области",
   theme_toggle: "Сменить тему",
   island_toggle: "Показать или спрятать остров",
+  launcher: "Поиск программ",
+  color_picker: "Пипетка",
+  dnd_toggle: "Не беспокоить",
+  profile_next: "Следующий профиль",
 };
 
 export function General() {
@@ -195,7 +201,14 @@ export function General() {
           </div>
         </SettingRow>
       ))}
-      <div className="dim" style={{ fontSize: 12.5, margin: "8px 4px" }}>Хоткеи колёс задаются в редакторе колёс.</div>
+      <div className="dim" style={{ fontSize: 12.5, margin: "8px 4px" }}>Хоткеи колёс задаются в редакторе колёс, хоткеи профилей — в разделе «Профили».</div>
+      <div className="group-title">Не беспокоить</div>
+      <SettingRow title="Не беспокоить" desc="Карточки острова не всплывают, а копятся в центре уведомлений. Ошибки показываются всё равно.">
+        <Toggle on={!!g.dnd} onChange={(v) => invoke("cc_dnd", { on: v }).catch((e) => toast(String(e), "err"))} />
+      </SettingRow>
+      <SettingRow title="Заодно глушить уведомления Windows" desc="Вместе с режимом выключает всплывающие уведомления Windows и включает их обратно, когда режим снят.">
+        <Toggle on={g.dnd_windows !== false} onChange={(v) => patch({ dnd_windows: v })} />
+      </SettingRow>
       <div className="group-title">Файлы</div>
       <SettingRow title="Папка настроек" desc={info ? info.config_dir : ""}>
         <button className="btn" onClick={() => api.openConfigDir()}>
@@ -242,7 +255,7 @@ export function PinnedApps({ apps, onChange }: { apps: PinnedApp[]; onChange: (a
 export function IslandSettings() {
   const [isl, patch] = useSection("island");
   const showNames: Record<string, string> = { time: "Время", weather: "Погода", music: "Музыка", timer: "Таймер", mascot: "Маскот", server: "Статус сервера" };
-  const tabNames: Record<string, string> = { home: "Главная", music: "Музыка", weather: "Погода", clipboard: "Буфер", servers: "Серверы" };
+  const tabNames: Record<string, string> = { home: "Главная", control: "Пункт управления", music: "Музыка", weather: "Погода", notifications: "Уведомления", clipboard: "Буфер", servers: "Серверы" };
   const allTabs = Object.keys(tabNames);
   return (
     <div>
@@ -270,6 +283,20 @@ export function IslandSettings() {
           </button>
         ))}
       </div>
+      <div className="group-title">Оформление</div>
+      <SettingRow title="Стиль острова">
+        <Seg value={isl.style ?? "default"} onChange={(v) => patch({ style: v })} options={[{ id: "default", label: "Стекло" }, { id: "liquid", label: "Жидкое стекло" }, { id: "outline", label: "Контур" }]} />
+      </SettingRow>
+      <SettingRow title="Сезонное украшение" desc="«По дате»: гирлянда с 15 декабря по 14 января, потом снег, весной лепестки, летом искры, осенью листья.">
+        <Seg
+          value={isl.season ?? "auto"}
+          onChange={(v) => patch({ season: v })}
+          options={[{ id: "auto", label: "По дате" }, { id: "newyear", label: "Гирлянда" }, { id: "winter", label: "Снег" }, { id: "spring", label: "Весна" }, { id: "summer", label: "Лето" }, { id: "autumn", label: "Осень" }, { id: "off", label: "Нет" }]}
+        />
+      </SettingRow>
+      <SettingRow title="Живой эквалайзер" desc="Пока играет музыка, свёрнутый остров показывает настоящий спектр звука, а не анимацию.">
+        <Toggle on={isl.visualizer !== false} onChange={(v) => patch({ visualizer: v })} />
+      </SettingRow>
       <div className="group-title">Блоки «Главной»</div>
       <HomeEditor />
       <div className="group-title">Закреплённые программы</div>
@@ -462,6 +489,18 @@ export function MusicSettings() {
       <SettingRow title="Карточка при смене трека">
         <Toggle on={m.track_cards} onChange={(v) => patch({ track_cards: v })} />
       </SettingRow>
+      <div className="group-title">Визуализатор</div>
+      <SettingRow title="Визуализатор музыки" desc="Спектр системного звука: в острове, в блоке «Визуализатор» и на живых обоях.">
+        <Toggle on={m.visualizer !== false} onChange={(v) => patch({ visualizer: v })} />
+      </SettingRow>
+      <div className="vis-gallery">
+        {VIS_STYLES.map((v) => (
+          <button key={v.id} className={"vis-card tile" + ((m.visualizer_style ?? "bars") === v.id ? " on" : "")} onClick={() => patch({ visualizer_style: v.id })}>
+            <div className="vis-prev"><Visualizer who="island" style={v.id} bars={24} fps={20} active={true} /></div>
+            <span>{v.name}</span>
+          </button>
+        ))}
+      </div>
       <div className="group-title">Текст песни (LRCLIB)</div>
       <SettingRow title="Искать текст песни" desc="Синхронный текст по названию и длительности, кэш на диске. Нет синхронного — показываем обычный.">
         <Toggle on={m.lyrics} onChange={(v) => patch({ lyrics: v })} />
@@ -567,11 +606,32 @@ export function About() {
         <div><span className="dim">Настройки: </span><span className="mono">{info?.config_dir}</span></div>
         <div><span className="dim">Кэш и логи: </span><span className="mono">{info?.data_dir}</span></div>
       </div>
+      <MemoryInfo />
       <Updates />
       <div className="dim" style={{ fontSize: 12.5, marginTop: 14, lineHeight: 1.5 }}>
         Тексты песен — LRCLIB, погода — Open-Meteo. Других данных программа никуда не отправляет.
       </div>
     </div>
+  );
+}
+
+function MemoryInfo() {
+  const [m, setM] = useState<{ total: number; main: number; webview: number; processes: number } | null>(null);
+  useEffect(() => {
+    if (!inTauri) return setM({ total: 182e6, main: 34e6, webview: 148e6, processes: 6 });
+    const load = () => invoke<{ total: number; main: number; webview: number; processes: number }>("mem_usage").then(setM).catch(() => {});
+    load();
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, []);
+  const mb = (n: number) => `${Math.round(n / 1024 / 1024)} МБ`;
+  return (
+    <>
+      <div className="group-title">Сколько занимает</div>
+      <SettingRow title={m ? mb(m.total) : "…"} desc={m ? `Ядро на Rust: ${mb(m.main)}, окна интерфейса (WebView2, ${m.processes - 1} процессов): ${mb(m.webview)}. Обновляется каждые 3 секунды. Меньше памяти — выключить ненужные модули и живые обои.` : ""}>
+        <L name="MemoryStick" size={20} />
+      </SettingRow>
+    </>
   );
 }
 
@@ -669,8 +729,16 @@ export function DockSettings() {
           </button>
         </SettingRow>
       )}
-      <SettingRow title="Кнопка «Пуск» слева" desc="Открывает настоящее меню «Пуск» Windows.">
+      <SettingRow title="Кнопка «Пуск» слева" desc="Открывает поиск программ ShellPlus или настоящее меню «Пуск» Windows. Правый клик всегда открывает меню Windows.">
         <Toggle on={d.show_start !== false} onChange={(v) => patch({ show_start: v })} />
+      </SettingRow>
+      {d.show_start !== false && (
+        <SettingRow title="Что открывает «Пуск»">
+          <Seg value={d.start_launcher !== false ? "own" : "win"} onChange={(v) => patch({ start_launcher: v === "own" })} options={[{ id: "own", label: "Поиск ShellPlus" }, { id: "win", label: "Пуск Windows" }]} />
+        </SettingRow>
+      )}
+      <SettingRow title="Превью окон" desc="Наведи на значок открытой программы — над ним появятся живые миниатюры её окон. Свёрнутые окна показываются значком.">
+        <Toggle on={d.previews !== false} onChange={(v) => patch({ previews: v })} />
       </SettingRow>
       <SettingRow title="Системная зона справа" desc="Значки трея, язык ввода, сеть, громкость, часы с календарём. Кнопка со стрелкой на время показывает настоящий трей Windows: там значки других программ работают, как обычно.">
         <Toggle on={d.show_system !== false} onChange={(v) => patch({ show_system: v })} />
@@ -704,7 +772,88 @@ export function WidgetsSettings() {
         </button>
       </SettingRow>
       <div className="dim" style={{ fontSize: 12.5, margin: "10px 4px" }}>На плитке «Точечный значок» нажми на сам значок, чтобы сменить его: глаз, сердце, смайлик, планета.</div>
+      <TileOptions />
     </div>
+  );
+}
+
+function freeSpot(items: GridBlock[], w: number, h: number): [number, number] {
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 12; x++) if (!items.some((b) => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y)) return [x, y];
+  return [0, 0];
+}
+
+function TileOptions() {
+  const [w, patch] = useSection("widgets");
+  const media = useApp((s) => s.media);
+  const weather = useApp((s) => s.weather);
+  const items = w.items;
+  const set = (id: string, p: Record<string, unknown>) => patch({ items: items.map((x) => (x.id === id ? { ...x, ...p } : x)) });
+  const addCustom = () => {
+    const [x, y] = freeSpot(items, 2, 1);
+    patch({ items: [...items, { id: "custom" + Date.now().toString(36), kind: "custom", x, y, w: 2, h: 1, template: "{greeting}!\n{time} · {temp} {city}", size: 20, align: "left" }] });
+  };
+  const editable = items.filter((b) => ["countdown", "photo", "worldclock", "custom"].includes(b.kind));
+  return (
+    <>
+      <div className="group-title">Конструктор и настройка плиток</div>
+      <div className="dim" style={{ fontSize: 12.5, margin: "0 4px 8px" }}>Свой виджет — это текст с подстановками: время, погода, трек, нагрузка, дни до даты. Размер, цвет и выравнивание настраиваются здесь, место и размер плитки — в режиме правки на рабочем столе.</div>
+      <button className="btn" onClick={addCustom} disabled={!w.enabled}><L name="WandSparkles" size={15} /> Добавить свой виджет</button>
+      {editable.length === 0 && <div className="dim" style={{ fontSize: 12.5, margin: "10px 4px" }}>Плиток с настройками пока нет: добавь «Свой виджет», «Обратный отсчёт», «Фото» или «Мировое время».</div>}
+      {editable.map((b) => (
+        <div key={b.id} className="tile" style={{ padding: 12, marginTop: 10 }}>
+          <div className="row" style={{ gap: 8, marginBottom: 8 }}>
+            <b>{({ countdown: "Обратный отсчёт", photo: "Фото", worldclock: "Мировое время", custom: "Свой виджет" } as Record<string, string>)[b.kind]}</b>
+            <span className="spacer" />
+            <button className="btn small ghost danger" onClick={() => patch({ items: items.filter((x) => x.id !== b.id) })}><L name="Trash2" size={14} /></button>
+          </div>
+          {b.kind === "countdown" && (
+            <div className="row" style={{ gap: 8 }}>
+              <input className="input" placeholder="До Нового года" value={(b.title as string) ?? ""} onChange={(e) => set(b.id, { title: e.target.value })} />
+              <input className="input" type="datetime-local" value={(b.date as string) ?? ""} onChange={(e) => set(b.id, { date: e.target.value })} />
+            </div>
+          )}
+          {b.kind === "photo" && (
+            <div className="row" style={{ gap: 8 }}>
+              <input className="input mono grow" value={(b.path as string) ?? ""} onChange={(e) => set(b.id, { path: e.target.value })} />
+              <button className="btn small" onClick={async () => {
+                if (!inTauri) return;
+                const p = await openDialog({ filters: [{ name: "Картинки", extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"] }] });
+                if (typeof p === "string") set(b.id, { path: p });
+              }}>Обзор</button>
+            </div>
+          )}
+          {b.kind === "worldclock" && (
+            <div className="chips">
+              {WORLD_ZONES.map((z) => {
+                const cur = (b.zones as string[]) ?? ["Europe/Moscow", "Europe/London", "America/New_York"];
+                const on = cur.includes(z.tz);
+                return <button key={z.tz} className={"chip" + (on ? " on" : "")} onClick={() => set(b.id, { zones: on ? cur.filter((x) => x !== z.tz) : [...cur, z.tz].slice(-4) })}>{z.label}</button>;
+              })}
+            </div>
+          )}
+          {b.kind === "custom" && (
+            <div className="col" style={{ gap: 8 }}>
+              <textarea className="input mono" rows={3} value={(b.template as string) ?? ""} onChange={(e) => set(b.id, { template: e.target.value })} />
+              <div className="chips">
+                {TEMPLATE_TOKENS.map((t) => (
+                  <button key={t.token} className="chip" title={t.desc} onClick={() => set(b.id, { template: ((b.template as string) ?? "") + t.token })}>{t.token}</button>
+                ))}
+              </div>
+              <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                <div style={{ width: 200 }}><Slider value={(b.size as number) ?? 22} min={11} max={64} onChange={(v) => set(b.id, { size: v })} suffix=" px" /></div>
+                <Seg value={(b.align as string) ?? "left"} onChange={(v) => set(b.id, { align: v })} options={[{ id: "left", label: "Слева" }, { id: "center", label: "Центр" }, { id: "right", label: "Справа" }]} />
+                <label className="row" style={{ gap: 6, fontSize: 13 }}><Toggle on={!!b.bold} onChange={(v) => set(b.id, { bold: v })} /> Жирный</label>
+                <input type="color" value={(b.color as string) || "#ffffff"} onChange={(e) => set(b.id, { color: e.target.value })} />
+              </div>
+              <div className="tile" style={{ padding: 12, whiteSpace: "pre-wrap", fontSize: Math.min(28, (b.size as number) ?? 22), textAlign: ((b.align as string) ?? "left") as "left", fontWeight: b.bold ? 700 : 500, color: (b.color as string) || undefined }}>
+                {renderTemplate((b.template as string) ?? "", { now: new Date(), media, weather, stats: null })}
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -805,11 +954,26 @@ export function WallpaperSettings() {
             { id: "image", label: "Картинка" },
             { id: "shader", label: "Шейдер" },
             { id: "html", label: "Страница" },
+            { id: "visualizer", label: "Визуализатор" },
             ...(wp.we && wp.kind === "scene" ? [{ id: "scene" as const, label: "Сцена WE" }] : []),
           ]}
         />
       </SettingRow>
-      {wp.kind === "scene" ? null : wp.kind === "shader" ? (
+      {wp.kind === "visualizer" ? (
+        <>
+          <SettingRow title="Фон" desc="«Обложка» — размытая обложка текущего трека.">
+            <Seg value={wp.visualizer_bg ?? "cover"} onChange={(v) => patch({ visualizer_bg: v })} options={[{ id: "cover", label: "Обложка" }, { id: "accent", label: "Цвет акцента" }, { id: "dark", label: "Тёмный" }]} />
+          </SettingRow>
+          <div className="vis-gallery">
+            {VIS_STYLES.map((v) => (
+              <button key={v.id} className={"vis-card tile" + ((wp.visualizer_style ?? "circle") === v.id ? " on" : "")} onClick={() => patch({ visualizer_style: v.id })}>
+                <div className="vis-prev"><Visualizer who="island" style={v.id} bars={24} fps={20} /></div>
+                <span>{v.name}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : wp.kind === "scene" ? null : wp.kind === "shader" ? (
         <SettingRow title="Шейдер" desc="Реагирует на курсор и цвет акцента.">
           <Seg value={wp.shader} onChange={(v) => patch({ shader: v })} options={SHADER_NAMES} />
         </SettingRow>
@@ -821,7 +985,7 @@ export function WallpaperSettings() {
           </div>
         </SettingRow>
       )}
-      {(wp.kind === "shader" || wp.kind === "scene") && (
+      {(wp.kind === "shader" || wp.kind === "scene" || wp.kind === "visualizer") && (
         <SettingRow title="Кадров в секунду" desc="Меньше — тише вентилятор.">
           <Seg value={wp.fps} onChange={(v) => patch({ fps: v })} options={[{ id: 15, label: "15" }, { id: 30, label: "30" }, { id: 60, label: "60" }]} />
         </SettingRow>

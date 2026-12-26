@@ -624,6 +624,7 @@ pub fn toggle_launcher(app: &AppHandle) -> tauri::Result<()> {
         let y = wa.position.y as f64 + (wa.size.height as f64 - h) * 0.28;
         let _ = win.set_position(PhysicalPosition::new(x as i32, y as i32));
     }
+    set_memory_low(&win, false);
     let _ = win.emit_to("launcher", "launcher://open", ());
     let _ = win.show();
     let _ = win.set_focus();
@@ -634,6 +635,7 @@ pub fn toggle_launcher(app: &AppHandle) -> tauri::Result<()> {
 pub fn hide_launcher(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("launcher") {
         let _ = w.hide();
+        set_memory_low(&w, true);
         let _ = w.emit_to("launcher", "launcher://closed", ());
     }
 }
@@ -643,4 +645,24 @@ pub fn open_island_tab(app: &AppHandle, tab: &str) {
     st.island_user_hidden.store(false, Ordering::SeqCst);
     apply_island_visibility(app);
     let _ = app.emit_to("island", "island://open-tab", tab);
+}
+
+pub fn set_memory_low(win: &WebviewWindow, low: bool) {
+    #[cfg(windows)]
+    {
+        let r = win.with_webview(move |wv| unsafe {
+            use webview2_com::Microsoft::Web::WebView2::Win32::*;
+            use windows_core::Interface;
+            let Ok(core) = wv.controller().CoreWebView2() else { return };
+            if let Ok(c19) = core.cast::<ICoreWebView2_19>() {
+                let level = if low { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+                let _ = c19.SetMemoryUsageTargetLevel(level);
+            }
+        });
+        if let Err(e) = r {
+            tracing::debug!("память окна {}: {e}", win.label());
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (win, low);
 }

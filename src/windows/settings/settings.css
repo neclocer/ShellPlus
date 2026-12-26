@@ -90,3 +90,13 @@
 .wh-block { margin-top: 10px; }
 .sp-mods { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
 .sp-mods .sp-mod-root { position: absolute; inset: 0; }
+.vis-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+.vis-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; cursor: pointer; color: var(--text); font-size: 12.5px; text-align: left; }
+.vis-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.vis-prev { height: 70px; border-radius: 8px; overflow: hidden; background: rgb(0 0 0 / 0.25); }
+.profile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 10px 0 16px; }
+.profile-card { padding: 14px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+.profile-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.profile-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; }
+.profile-secs { display: flex; flex-wrap: wrap; gap: 4px; }
+.profile-secs span { font-size: 11px; padding: 2px 7px; border-radius: 8px; background: rgb(var(--panel-rgb) / 0.6); border: 1px solid var(--line); }
