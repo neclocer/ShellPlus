@@ -260,6 +260,7 @@ mod imp {
     }
 
     fn find_radio(kind: &str) -> Option<Radio> {
+        com();
         let want = radio_kind(kind);
         let radios = Radio::GetRadiosAsync().ok()?.join().ok()?;
         (0..radios.Size().ok()?).filter_map(|i| radios.GetAt(i).ok()).find(|r| r.Kind().ok() == Some(want))

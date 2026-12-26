@@ -32,16 +32,22 @@ layered on top of the normal Windows desktop. Nothing in Windows is replaced or 
 
 | | |
 |---|---|
-| **Island** | A bar at the top of the screen with time, weather, music and timers. Expands on hover, with tabs for home, music, weather, clipboard and servers. Gets out of the way over maximized windows and comes back with a click on the top edge. |
+| **Island** | A bar at the top of the screen with time, weather, music and timers. Expands on hover, with tabs for home, control center, music, weather, notifications, clipboard and servers. Gets out of the way over maximized windows and comes back with a click on the top edge. Glass, liquid glass and outline styles, seasonal decorations (garland, snow, petals, leaves). |
+| **Control center** | Wi‑Fi and Bluetooth on/off, do not disturb, microphone mute, per-app volume, output device switch, brightness, sleep timer (pause music, sleep, shut down, lock), CPU/GPU/RAM, virtual desktops. |
+| **Profiles** | Save wallpaper, theme, island, dock, widgets and music as one profile and switch in one click, by hotkey, from search, automatically when an app is open, or every day at a set time. Export and import `.shellprofile` files. |
+| **Search** | Alt+Space opens a launcher: apps from Start and the Store, open windows, Windows settings, ShellPlus actions, profiles, SSH servers and snippets, clipboard history (`v text`), a calculator, paths, sites, web search and `> command`. |
+| **Visualizer** | A real spectrum of the system sound (own FFT over WASAPI loopback) in 12 styles: in the collapsed island, as an island block, a widget and a live wallpaper. |
+| **Notifications** | Every island card lands in a notification center with history. Do not disturb keeps cards quiet and can mute Windows toasts too; a pomodoro turns it on by itself. |
+| **Windows** | Layouts (halves, quarters, thirds, center, next monitor) as actions for the wheel, search and hot corners. Hot corners run any action. |
 | **Music** | Works with any player that talks to Windows media controls (SMTC). Cover art, seeking, synced lyrics from [LRCLIB](https://lrclib.net) and a floating lyrics window. |
 | **Radial menu** | Opens on a hotkey (Alt+Q by default). Launch apps and sites, send key combos, type text, run scripts or server commands, nest sub-menus. Built in a node-graph editor. |
 | **Servers** | SSH terminal, two-pane SFTP file manager, remote file editing, ping and disk usage. Passwords live in Windows Credential Manager. |
-| **Dock** | Pinned and running apps with magnification, a Start button, and a system area with language, network, volume and clock. Can hide the Windows taskbar and give it back on exit. |
-| **Widgets** | CPU and memory, weather, now playing, clock. |
+| **Dock** | Pinned and running apps with magnification and live window previews on hover, a Start button that opens the launcher (right click for Windows Start), and a system area with language, network, volume and clock. Can hide the Windows taskbar and give it back on exit. |
+| **Widgets** | Clock, weather, CPU/GPU/RAM, network, disks, calendar, countdown, world clock, photo, now playing, visualizer, note, servers, and your own text widgets with placeholders (time, weather, track, load, days until a date). |
 | **Live wallpapers** | Video, image, GLSL shaders or your own web page, rendered behind the desktop icons. Pauses in games, when the desktop is covered and on battery. |
 | **Wallpaper Engine import** | Experimental. Video and web wallpapers work as is; scene wallpapers are rebuilt with a subset of layers and effects. |
 | **Explorer** | Its own file browser with tabs, quick places, thumbnails and search. Deleting only goes to the Recycle Bin. |
-| **Extras** | Screenshots with markup and upload to your server, clipboard history, a desktop mascot (VRM model or built-in), themes (Glass, Graphite, Neon) with light and dark modes and an accent colour taken from the cover art. |
+| **Extras** | Screenshots with markup and upload to your server, a color picker with a loupe, clipboard history, a memory readout in About, a desktop mascot (VRM model or built-in), themes (Glass, Graphite, Neon) with light and dark modes and an accent colour taken from the cover art. |
 
 Every module can be switched on or off in Settings (tray icon → Settings).
 

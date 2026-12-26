@@ -26,12 +26,19 @@ pub fn set_consumer(app: &AppHandle, who: u8, on: bool) {
             .name("audio-level".into())
             .spawn(move || {
                 #[cfg(windows)]
-                if let Err(e) = imp::run(&app) {
-                    tracing::warn!("захват звука недоступен: {e}");
-                }
+                let ok = match imp::run(&app) {
+                    Ok(()) => true,
+                    Err(e) => {
+                        tracing::warn!("захват звука недоступен: {e}");
+                        false
+                    }
+                };
                 #[cfg(not(windows))]
-                let _ = &app;
+                let ok = false;
                 RUNNING.store(0, Ordering::SeqCst);
+                if ok && CONSUMERS.load(Ordering::SeqCst) != 0 {
+                    set_consumer(&app, 0, true);
+                }
             })
             .ok();
     }

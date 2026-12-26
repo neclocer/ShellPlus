@@ -74,6 +74,7 @@ pub fn start(app: &AppHandle) {
             let mut last_time_fire: Option<(String, u32)> = None;
             let mut last_power: Option<(bool, Option<u8>)> = None;
             let mut low_warned = false;
+            let mut mons: Vec<(f64, f64, f64, f64)> = vec![];
             loop {
                 std::thread::sleep(Duration::from_millis(80));
                 tick += 1;
@@ -83,12 +84,18 @@ pub fn start(app: &AppHandle) {
                     (c.get("general", "hot_corners"), c.get("general", "hot_corner_delay_ms").as_u64().unwrap_or(250), st.fullscreen.lock().busy)
                 };
                 let any = corners.as_object().map(|o| o.values().any(|v| v.as_str().is_some_and(|s| !s.is_empty()))).unwrap_or(false);
+                if any && (mons.is_empty() || tick % 60 == 0) {
+                    mons = app
+                        .available_monitors()
+                        .map(|ms| ms.iter().map(|m| (m.position().x as f64, m.position().y as f64, m.size().width as f64, m.size().height as f64)).collect())
+                        .unwrap_or_default();
+                }
                 if any && !busy && !crate::system::imp::mouse_left_down() {
                     if let Ok(p) = app.cursor_position() {
-                        let hit = app.monitor_from_point(p.x, p.y).ok().flatten().and_then(|m| {
-                            let (pos, size) = (m.position(), m.size());
-                            corner_at(p.x, p.y, pos.x as f64, pos.y as f64, size.width as f64, size.height as f64, 1.0)
-                        });
+                        let hit = mons
+                            .iter()
+                            .find(|(x, y, w, h)| p.x >= *x && p.x < x + w && p.y >= *y && p.y < y + h)
+                            .and_then(|(x, y, w, h)| corner_at(p.x, p.y, *x, *y, *w, *h, 1.0));
                         match (hit, in_corner) {
                             (Some(c), Some((pc, t, fired))) if c == pc => {
                                 if !fired && t.elapsed() >= Duration::from_millis(delay) {
