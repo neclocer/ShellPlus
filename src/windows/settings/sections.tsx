@@ -286,7 +286,7 @@ export function PinnedApps({ apps, onChange }: { apps: PinnedApp[]; onChange: (a
 export function IslandSettings() {
   const [isl, patch] = useSection("island");
   const showNames: Record<string, string> = { time: "Время", weather: "Погода", music: "Музыка", timer: "Таймер", mascot: "Маскот", server: "Статус сервера" };
-  const tabNames: Record<string, string> = { home: "Главная", control: "Пункт управления", music: "Музыка", weather: "Погода", notifications: "Уведомления", clipboard: "Буфер", servers: "Серверы" };
+  const tabNames: Record<string, string> = { home: "Главная", control: "Пункт управления", music: "Музыка", weather: "Погода", notifications: "Уведомления", clipboard: "Буфер", servers: "Серверы", telegram: "Telegram" };
   const allTabs = Object.keys(tabNames);
   return (
     <div>

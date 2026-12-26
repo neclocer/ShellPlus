@@ -35,6 +35,7 @@ pub fn after_section_change(app: &AppHandle, name: &str) {
         }
         "music" => sync_lyrics_window(app),
         "weather" => app.state::<AppState>().weather_kick.notify_one(),
+        "telegram" => crate::telegram::after_config(app),
         _ => crate::desktop::apply(app, name),
     }
 }

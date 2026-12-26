@@ -234,11 +234,13 @@ import {
   Globe2,
   Crop,
   MessageSquare,
+  CheckCheck,
 } from "lucide-react";
 
 export const ICONS: Record<string, LucideIcon> = {
   Crop,
   MessageSquare,
+  CheckCheck,
   Pipette,
   BluetoothOff,
   MicOff,

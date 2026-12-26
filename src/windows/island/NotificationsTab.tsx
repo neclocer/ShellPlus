@@ -16,6 +16,7 @@ const ICONS: Record<string, string> = {
   color: "Pipette",
   mic: "Mic",
   os: "MessageSquare",
+  telegram: "Send",
 };
 
 const demo: Note[] = [

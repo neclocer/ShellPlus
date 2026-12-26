@@ -11,6 +11,7 @@ pub mod osnotif;
 pub mod filewheel;
 pub mod ghost;
 pub mod keeper;
+pub mod telegram;
 pub mod wheelvol;
 pub mod profiles;
 pub mod commands_ssh;
@@ -83,6 +84,7 @@ fn init_logging() -> Option<tracing_appender::non_blocking::WorkerGuard> {
 }
 
 pub fn shutdown(app: &AppHandle) {
+    telegram::stop_wait();
     desktop::shutdown(app);
 }
 
@@ -153,6 +155,7 @@ pub fn run() {
             filewheel::start(&handle);
             keeper::start(&handle);
             wheelvol::start(&handle);
+            telegram::autostart(&handle);
             ghost::ensure(&handle);
 
             if !errors.is_empty() {
@@ -328,6 +331,20 @@ pub fn run() {
             keeper::keeper_forget,
             keeper::keeper_list,
             control::audio_app_step,
+            telegram::telegram_status,
+            telegram::telegram_save_keys,
+            telegram::telegram_forget_keys,
+            telegram::telegram_start,
+            telegram::telegram_stop,
+            telegram::telegram_phone,
+            telegram::telegram_code,
+            telegram::telegram_password,
+            telegram::telegram_email,
+            telegram::telegram_resend,
+            telegram::telegram_logout,
+            telegram::telegram_recent,
+            telegram::telegram_send,
+            telegram::telegram_read,
         ])
         .build(tauri::generate_context!())
         .expect("не удалось запустить ShellPlus")

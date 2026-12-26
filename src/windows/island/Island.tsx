@@ -20,6 +20,7 @@ const ClipboardTab = lazy(() => import("./ClipboardTab"));
 const ServersTab = lazy(() => import("./ServersTab"));
 const ControlTab = lazy(() => import("./ControlTab").then((m) => ({ default: m.ControlTab })));
 const NotificationsTab = lazy(() => import("./NotificationsTab").then((m) => ({ default: m.NotificationsTab })));
+const TelegramTab = lazy(() => import("./TelegramTab").then((m) => ({ default: m.TelegramTab })));
 
 const TAB_NAMES: Record<string, { label: string; icon: string }> = {
   home: { label: "Главная", icon: "House" },
@@ -28,6 +29,7 @@ const TAB_NAMES: Record<string, { label: string; icon: string }> = {
   music: { label: "Музыка", icon: "Music" },
   weather: { label: "Погода", icon: "CloudSun" },
   clipboard: { label: "Буфер", icon: "Clipboard" },
+  telegram: { label: "Telegram", icon: "Send" },
   servers: { label: "Серверы", icon: "Server" },
 };
 
@@ -83,7 +85,7 @@ export default function Island() {
       if (queue.current.length) showNext();
       return;
     }
-    const t = setTimeout(showNext, card.kind === "osd" ? 1400 : 3000);
+    const t = setTimeout(showNext, card.kind === "osd" ? 1400 : card.kind === "telegram" ? 5000 : 3000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card]);
@@ -235,7 +237,11 @@ export default function Island() {
   };
 
   const isl = config?.island;
-  const tabs = useMemo(() => (isl?.tabs ?? ["home"]).filter((t) => TAB_NAMES[t]), [isl?.tabs]);
+  const tgOn = !!config?.telegram?.enabled;
+  const tabs = useMemo(() => {
+    const t = (isl?.tabs ?? ["home"]).filter((x) => TAB_NAMES[x]);
+    return tgOn && !t.includes("telegram") ? [...t, "telegram"] : t;
+  }, [isl?.tabs, tgOn]);
   if (!config || !isl) return null;
 
   const playing = !!media?.available && media.playing && isl.show.music;
@@ -334,6 +340,7 @@ export default function Island() {
                       {tab === "servers" && <ServersTab />}
                       {tab === "control" && <ControlTab />}
                       {tab === "notifications" && <NotificationsTab />}
+                      {tab === "telegram" && <TelegramTab />}
                     </Suspense>
                   </motion.div>
                 </AnimatePresence>
@@ -346,6 +353,16 @@ export default function Island() {
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1, transition: { delay: 0.06 } }}
               exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.1 } }}
+              style={card.tg_chat != null ? { cursor: "pointer" } : undefined}
+              onClick={() => {
+                if (card.tg_chat == null) return;
+                import("./TelegramTab").then((m) => m.openTgChat(card.tg_chat!));
+                setYielding(false);
+                setTab("telegram");
+                setExpanded(true);
+                clearTimeout(timers.current.close);
+                showNext();
+              }}
             >
               <CardIcon card={card} />
               <div className="grow">

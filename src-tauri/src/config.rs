@@ -8,7 +8,7 @@ pub const CONFIG_VERSION: i64 = 2;
 
 pub const SECTIONS: &[&str] = &[
     "general", "island", "music", "weather", "servers", "dock", "widgets", "wallpaper", "clipboard",
-    "screenshots", "mascot", "mods", "launcher",
+    "screenshots", "mascot", "mods", "launcher", "telegram",
 ];
 
 pub fn config_dir() -> PathBuf {
@@ -182,6 +182,15 @@ pub fn default_section(name: &str) -> Value {
             "search_url": "https://www.google.com/search?q=",
             "max_results": 40,
             "show_windows": true
+        }),
+        "telegram" => json!({
+            "enabled": false,
+            "chats": "private_groups",
+            "respect_mute": true,
+            "show_text": true,
+            "skip_when_focused": true,
+            "read_on_reply": true,
+            "lib_path": ""
         }),
         "mods" => json!({
             "enabled": [],

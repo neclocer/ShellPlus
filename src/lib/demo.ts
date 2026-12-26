@@ -100,6 +100,7 @@ export const demoConfig: Config = {
     fps_idle: 10,
   },
   launcher: { search_url: "https://www.google.com/search?q=", max_results: 40, show_windows: true },
+  telegram: { enabled: false, chats: "private_groups", respect_mute: true, show_text: true, skip_when_focused: true, read_on_reply: true, lib_path: "" },
   mods: { enabled: [], settings: {} },
 };
 

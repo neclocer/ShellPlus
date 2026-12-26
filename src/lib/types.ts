@@ -261,6 +261,16 @@ export interface Config {
     show_windows?: boolean;
     [k: string]: unknown;
   };
+  telegram: {
+    enabled: boolean;
+    chats: string;
+    respect_mute: boolean;
+    show_text: boolean;
+    skip_when_focused: boolean;
+    read_on_reply: boolean;
+    lib_path: string;
+    [k: string]: unknown;
+  };
   mods: {
     enabled: string[];
     settings: Record<string, Record<string, unknown>>;
@@ -275,6 +285,27 @@ export interface IslandNotify {
   title: string;
   body?: string;
   icon?: string;
+  tg_chat?: number;
+}
+
+export interface TgMsg {
+  chat_id: number;
+  id: number;
+  chat: string;
+  sender: string;
+  text: string;
+  at: number;
+  out: boolean;
+  private: boolean;
+}
+
+export interface TgStatus {
+  state: string;
+  hint: string;
+  me: string;
+  error: string;
+  has_keys: boolean;
+  lib: string;
 }
 
 export interface WeProp {
