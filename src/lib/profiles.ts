@@ -13,7 +13,8 @@ export const profilesApi = {
   save: (p: { id?: string; name: string; icon?: string; color?: string; sections: string[] }) => invoke<Profile>("profile_save", { id: p.id ?? null, name: p.name, icon: p.icon ?? null, color: p.color ?? null, sections: p.sections }),
   apply: (id: string) => invoke<string>("profile_apply", { id }),
   remove: (id: string) => invoke<void>("profile_delete", { id }),
-  meta: (id: string, m: { name?: string; icon?: string; color?: string; hotkey?: string }) => invoke<void>("profile_set_meta", { id, name: m.name ?? null, icon: m.icon ?? null, color: m.color ?? null, hotkey: m.hotkey ?? null }),
+  meta: (id: string, m: { name?: string; icon?: string; color?: string; hotkey?: string; autoApps?: string[]; autoTime?: string }) =>
+    invoke<void>("profile_set_meta", { id, name: m.name ?? null, icon: m.icon ?? null, color: m.color ?? null, hotkey: m.hotkey ?? null, autoApps: m.autoApps ?? null, autoTime: m.autoTime ?? null }),
   starters: () => invoke<Profile[]>("profile_starters"),
   exportTo: (id: string, path: string) => invoke<void>("profile_export", { id, path }),
   importFrom: (path: string) => invoke<Profile>("profile_import", { path }),

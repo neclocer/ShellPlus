@@ -40,6 +40,10 @@ pub fn default_section(name: &str) -> Value {
             "font": "Segoe UI Variable",
             "dnd": false,
             "dnd_windows": true,
+            "focus_dnd": true,
+            "snap_gap": 8,
+            "hot_corner_delay_ms": 250,
+            "hot_corners": {"tl": "", "tr": "", "bl": "", "br": ""},
             "light_from": "07:00",
             "dark_from": "19:00",
             "hotkeys": {

@@ -391,6 +391,26 @@ fn extras(app: &AppHandle) -> Vec<Entry> {
             score: 0,
         });
     }
+    {
+        let (servers, snippets) = {
+            let st = app.state::<crate::AppState>();
+            let cfg = st.config.read();
+            (cfg.get("servers", "list"), cfg.get("servers", "snippets"))
+        };
+        let first = servers.as_array().and_then(|a| a.first()).and_then(|s| s["id"].as_str()).unwrap_or("").to_string();
+        for s in servers.as_array().cloned().unwrap_or_default() {
+            let (Some(id), Some(name)) = (s["id"].as_str(), s["name"].as_str()) else { continue };
+            v.push(Entry { kind: "server".into(), title: format!("SSH: {name}"), subtitle: format!("{}@{}", s["user"].as_str().unwrap_or(""), s["host"].as_str().unwrap_or("")), target: id.to_string(), aumid: None, icon: Some("Server".into()), score: 0 });
+        }
+        for sn in snippets.as_array().cloned().unwrap_or_default() {
+            let (Some(name), Some(cmd)) = (sn["name"].as_str(), sn["command"].as_str()) else { continue };
+            let server = sn["server"].as_str().filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| first.clone());
+            if server.is_empty() {
+                continue;
+            }
+            v.push(Entry { kind: "snippet".into(), title: name.to_string(), subtitle: format!("Команда на сервере: {cmd}"), target: format!("{server}\u{1f}{cmd}"), aumid: None, icon: Some("SquareTerminal".into()), score: 0 });
+        }
+    }
     let show_windows = app.state::<crate::AppState>().config.read().get("launcher", "show_windows").as_bool().unwrap_or(true);
     for w in crate::winutil::list_windows() {
         if !show_windows || w.title.is_empty() {
@@ -427,6 +447,18 @@ pub fn search(app: &AppHandle, query: &str, limit: usize) -> Vec<Entry> {
     if looks_url && calc(q).is_none() {
         out.push(Entry { kind: "url".into(), title: format!("Открыть {q}"), subtitle: "Сайт".into(), target: q.to_string(), aumid: None, icon: Some("Globe".into()), score: 97_000 });
     }
+    if let Some(cq) = q.strip_prefix("v ").or_else(|| q.strip_prefix("м ")) {
+        let cq = cq.trim().to_lowercase();
+        let clips = app.state::<crate::AppState>().ext.tools.clip.lock().clone();
+        out.extend(
+            clips
+                .into_iter()
+                .filter(|c| c.kind == "text" && (cq.is_empty() || c.text.to_lowercase().contains(&cq)))
+                .take(limit)
+                .map(|c| Entry { kind: "clip".into(), title: c.text.lines().next().unwrap_or("").chars().take(120).collect(), subtitle: "Из истории буфера: Enter вставит".into(), target: c.id, aumid: None, icon: Some("Clipboard".into()), score: 0 }),
+        );
+        return out;
+    }
     let mut pool = INDEX.lock().clone();
     pool.extend(extras(app));
     let mut scored: Vec<Entry> = pool
@@ -446,6 +478,7 @@ pub fn search(app: &AppHandle, query: &str, limit: usize) -> Vec<Entry> {
                 "window" => 20,
                 "profile" => 15,
                 "setting" => 10,
+                "server" | "snippet" => 12,
                 _ => 0,
             };
             e.score = s + kind_bonus + (boost.min(50) * 6);
@@ -508,6 +541,12 @@ pub async fn run(app: &AppHandle, e: Entry) -> R<()> {
             Ok(())
         }
         "command" => imp("cmd.exe", &format!("/k {}", e.target), "open", "", true),
+        "server" => crate::windows_mgr::open_tool(app, "terminal", &e.target).map_err(|x| x.to_string()),
+        "snippet" => {
+            let (server, command) = e.target.split_once('\u{1f}').ok_or("Неверная команда")?;
+            crate::actions::run(app, crate::actions::Action::ServerCommand { server: server.to_string(), command: command.to_string(), show_output: true }).await.map(|_| ())
+        }
+        "clip" => crate::tools::clip_use(app.clone(), e.target, true).await,
         _ => Err("Неизвестный тип".into()),
     }
 }

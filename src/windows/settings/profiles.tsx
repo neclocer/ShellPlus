@@ -68,7 +68,11 @@ export function ProfilesSettings() {
               <span className="profile-ic" style={{ background: p.color || "var(--accent)" }}><L name={p.icon || "Layers"} size={20} /></span>
               <div className="grow" style={{ minWidth: 0 }}>
                 <div className="ellipsis" style={{ fontWeight: 650 }}>{p.name}</div>
-                <div className="dim" style={{ fontSize: 11.5 }}>{p.id === active ? "Включён сейчас" : p.hotkey ? `Хоткей ${p.hotkey}` : "Без хоткея"}</div>
+                <div className="dim" style={{ fontSize: 11.5 }}>
+                  {p.id === active ? "Включён сейчас" : p.hotkey ? `Хоткей ${p.hotkey}` : "Без хоткея"}
+                  {(p.auto_apps?.length ?? 0) > 0 && ` · сам с ${p.auto_apps!.join(", ")}`}
+                  {p.auto_time && ` · сам в ${p.auto_time}`}
+                </div>
               </div>
             </div>
             <div className="profile-secs">{p.sections.map((s) => <span key={s}>{SECTION_NAMES[s] ?? s}</span>)}</div>
@@ -127,6 +131,8 @@ function ProfileMeta({ p, onDone }: { p: Profile; onDone: () => void }) {
   const [hk, setHk] = useState(p.hotkey);
   const [icon, setIcon] = useState(p.icon);
   const [color, setColor] = useState(p.color);
+  const [apps, setApps] = useState((p.auto_apps ?? []).join(", "));
+  const [at, setAt] = useState(p.auto_time ?? "");
   return (
     <div className="col" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
       <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
@@ -137,7 +143,13 @@ function ProfileMeta({ p, onDone }: { p: Profile; onDone: () => void }) {
       <div className="row" style={{ gap: 3 }}>
         {COLORS.map((c) => <button key={c} onClick={() => setColor(c)} style={{ width: 18, height: 18, borderRadius: 6, border: color === c ? "2px solid var(--text)" : "1px solid var(--line)", background: c, cursor: "pointer" }} />)}
       </div>
-      <button className="btn small primary" onClick={() => profilesApi.meta(p.id, { name, hotkey: hk, icon, color }).then(onDone).catch((e) => toast(String(e), "err"))}>Готово</button>
+      <div className="dim" style={{ fontSize: 11.5, marginTop: 4 }}>Включать сам, когда открыта программа (через запятую, например cs2.exe, obs64). Когда она закроется, вернётся прежний профиль.</div>
+      <input className="input mono" placeholder="game.exe, obs64" value={apps} onChange={(e) => setApps(e.target.value)} />
+      <div className="row" style={{ gap: 6, fontSize: 12 }}>
+        <span className="dim">Каждый день в</span>
+        <input className="input" type="time" style={{ width: 110 }} value={at} onChange={(e) => setAt(e.target.value)} />
+      </div>
+      <button className="btn small primary" onClick={() => profilesApi.meta(p.id, { name, hotkey: hk, icon, color, autoApps: apps.split(/[,;\s]+/).filter(Boolean), autoTime: at }).then(onDone).catch((e) => toast(String(e), "err"))}>Готово</button>
     </div>
   );
 }

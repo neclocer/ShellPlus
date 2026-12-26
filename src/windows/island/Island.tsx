@@ -132,6 +132,19 @@ export default function Island() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [media?.track_key]);
 
+  const focusOn = useRef(false);
+  useEffect(() => {
+    const want = !!timer.endAt && timer.label === "Помодоро" && config?.general.focus_dnd !== false;
+    if (want && !focusOn.current && !config?.general.dnd) {
+      focusOn.current = true;
+      if (inTauri) invoke("cc_dnd", { on: true }).catch(() => {});
+    } else if (!timer.endAt && timer.left <= 0 && focusOn.current) {
+      focusOn.current = false;
+      if (inTauri) invoke("cc_dnd", { on: false }).catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timer.endAt, timer.left, timer.label]);
+
   useFrame(!!timer.endAt, 2);
   useEffect(() => {
     if (timer.endAt && timerLeft(timer) <= 0) {

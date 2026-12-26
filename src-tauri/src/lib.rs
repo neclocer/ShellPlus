@@ -4,6 +4,8 @@ pub mod commands;
 pub mod control;
 pub mod gpu;
 pub mod launcher;
+pub mod layout;
+pub mod auto;
 pub mod notif;
 pub mod profiles;
 pub mod commands_ssh;
@@ -141,6 +143,7 @@ pub fn run() {
             desktop::start(&handle);
             tools::start_clipboard(&handle);
             start_config_watch(handle.clone());
+            auto::start(&handle);
 
             if !errors.is_empty() {
                 let h = handle.clone();

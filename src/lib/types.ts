@@ -296,6 +296,8 @@ export interface Profile {
   hotkey: string;
   sections: string[];
   created: number;
+  auto_apps?: string[];
+  auto_time?: string;
   wallpaper_kind?: string;
   wallpaper_on?: boolean | null;
   theme?: string;

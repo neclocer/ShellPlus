@@ -116,6 +116,23 @@ pub const BUILTINS: &[(&str, &str)] = &[
     ("desktop_prev", "Предыдущий рабочий стол"),
     ("desktop_new", "Новый рабочий стол"),
     ("task_view", "Все окна и рабочие столы"),
+    ("snap_left", "Окно: левая половина"),
+    ("snap_right", "Окно: правая половина"),
+    ("snap_top", "Окно: верхняя половина"),
+    ("snap_bottom", "Окно: нижняя половина"),
+    ("snap_tl", "Окно: левая верхняя четверть"),
+    ("snap_tr", "Окно: правая верхняя четверть"),
+    ("snap_bl", "Окно: левая нижняя четверть"),
+    ("snap_br", "Окно: правая нижняя четверть"),
+    ("snap_left_third", "Окно: левая треть"),
+    ("snap_center_third", "Окно: средняя треть"),
+    ("snap_right_third", "Окно: правая треть"),
+    ("snap_left_two_thirds", "Окно: две трети слева"),
+    ("snap_right_two_thirds", "Окно: две трети справа"),
+    ("snap_center", "Окно: по центру"),
+    ("snap_almost", "Окно: почти на весь экран"),
+    ("snap_maximize", "Окно: развернуть"),
+    ("snap_next_monitor", "Окно: на другой монитор"),
 ];
 
 pub async fn run(app: &AppHandle, action: Action) -> Result<String, String> {
@@ -247,6 +264,7 @@ async fn builtin(app: &AppHandle, name: &str, arg: Option<&str>) -> Result<Strin
         "desktop_prev" => crate::control::virtual_desktop("prev")?,
         "desktop_new" => crate::control::virtual_desktop("new")?,
         "task_view" => crate::control::virtual_desktop("view")?,
+        other if other.starts_with("snap_") => crate::layout::snap_foreground(app, &other["snap_".len()..])?,
         other => return Err(format!("Неизвестное встроенное действие {other}")),
     }
     Ok(String::new())

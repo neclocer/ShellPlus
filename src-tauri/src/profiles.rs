@@ -92,11 +92,34 @@ fn summary(id: &str, v: &Value) -> Value {
         "hotkey": v["hotkey"].as_str().unwrap_or(""),
         "sections": sections,
         "created": v["created"].as_i64().unwrap_or(0),
+        "auto_apps": v["auto_apps"].as_array().cloned().unwrap_or_default(),
+        "auto_time": v["auto_time"].as_str().unwrap_or(""),
         "wallpaper_kind": v["sections"]["wallpaper"]["kind"].as_str().unwrap_or(""),
         "wallpaper_on": v["sections"]["wallpaper"]["enabled"].as_bool(),
         "theme": v["sections"]["general"]["theme"].as_str().unwrap_or(""),
         "accent": v["sections"]["general"]["accent"].as_str().unwrap_or(""),
     })
+}
+
+pub fn list_full() -> Vec<(String, Value)> {
+    let mut out = vec![];
+    if let Ok(rd) = std::fs::read_dir(dir()) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.extension().and_then(|x| x.to_str()) != Some("toml") {
+                continue;
+            }
+            let Some(id) = p.file_stem().and_then(|s| s.to_str()).map(String::from) else { continue };
+            if let Ok(v) = read(&id) {
+                let mut meta = v.clone();
+                if let Some(o) = meta.as_object_mut() {
+                    o.remove("sections");
+                }
+                out.push((id, meta));
+            }
+        }
+    }
+    out
 }
 
 pub fn list() -> Vec<Value> {
@@ -288,8 +311,19 @@ pub async fn profile_delete(app: AppHandle, id: String) -> R<()> {
 }
 
 #[tauri::command]
-pub async fn profile_set_meta(app: AppHandle, id: String, name: Option<String>, icon: Option<String>, color: Option<String>, hotkey: Option<String>) -> R<()> {
+#[allow(clippy::too_many_arguments)]
+pub async fn profile_set_meta(app: AppHandle, id: String, name: Option<String>, icon: Option<String>, color: Option<String>, hotkey: Option<String>, auto_apps: Option<Vec<String>>, auto_time: Option<String>) -> R<()> {
     let mut v = read(&id)?;
+    if let Some(a) = auto_apps {
+        let clean: Vec<String> = a.into_iter().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()).map(|s| if s.ends_with(".exe") { s } else { format!("{s}.exe") }).collect();
+        v["auto_apps"] = json!(clean);
+    }
+    if let Some(t) = auto_time {
+        if !t.trim().is_empty() && crate::auto::hhmm(&t).is_none() {
+            return Err("Время в формате ЧЧ:ММ".into());
+        }
+        v["auto_time"] = json!(t.trim());
+    }
     if let Some(n) = name.filter(|n| !n.trim().is_empty()) {
         v["name"] = json!(n.trim());
     }
@@ -333,6 +367,8 @@ pub async fn profile_import(app: AppHandle, path: String) -> R<Value> {
     let clean: Map<String, Value> = secs.into_iter().filter(|(k, _)| PROFILE_SECTIONS.contains(&k.as_str())).collect();
     v["sections"] = Value::Object(clean);
     v["hotkey"] = json!("");
+    v["auto_apps"] = json!([]);
+    v["auto_time"] = json!("");
     if let Some(g) = v["sections"].get_mut("general").and_then(|g| g.as_object_mut()) {
         g.remove("hotkeys");
         g.remove("autostart");

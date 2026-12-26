@@ -17,6 +17,9 @@ const KIND_LABEL: Record<string, string> = {
   url: "Сайт",
   file: "Файл",
   command: "Команда",
+  server: "Сервер",
+  snippet: "Сниппет",
+  clip: "Буфер",
 };
 
 const FILTERS: { id: string; label: string; icon: string }[] = [
@@ -148,7 +151,7 @@ export default function Launcher() {
           <motion.div className="launcher glass" initial={{ opacity: 0, y: -14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8 }} transition={{ type: "spring", stiffness: 520, damping: 36 }}>
             <div className="lc-search">
               <L name="Search" size={20} />
-              <input ref={input} autoFocus value={q} placeholder="Программы, окна, параметры, 2+2, > команда…" onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} spellCheck={false} />
+              <input ref={input} autoFocus value={q} placeholder="Программы, окна, 2+2, > команда, v буфер…" onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} spellCheck={false} />
               {q && <button className="btn small ghost icon" onClick={() => setQ("")}><L name="X" size={14} /></button>}
             </div>
             <div className="lc-filters">
@@ -182,6 +185,7 @@ export default function Launcher() {
               <span>↑↓ выбрать</span>
               <span>Enter открыть</span>
               <span>Tab раздел</span>
+              <span>v текст — поиск по буферу</span>
               <span>Esc закрыть</span>
             </div>
           </motion.div>

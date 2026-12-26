@@ -202,12 +202,20 @@ export function General() {
         </SettingRow>
       ))}
       <div className="dim" style={{ fontSize: 12.5, margin: "8px 4px" }}>Хоткеи колёс задаются в редакторе колёс, хоткеи профилей — в разделе «Профили».</div>
+      <div className="group-title">Горячие углы</div>
+      <HotCorners />
+      <SettingRow title="Отступ при раскладке окон" desc="Действия «Окно: левая половина» и другие из колеса, поиска и горячих углов оставляют такой зазор между окнами.">
+        <div style={{ width: 220 }}><Slider value={(g.snap_gap as number) ?? 8} min={0} max={24} onChange={(v) => patch({ snap_gap: v })} suffix=" px" /></div>
+      </SettingRow>
       <div className="group-title">Не беспокоить</div>
       <SettingRow title="Не беспокоить" desc="Карточки острова не всплывают, а копятся в центре уведомлений. Ошибки показываются всё равно.">
         <Toggle on={!!g.dnd} onChange={(v) => invoke("cc_dnd", { on: v }).catch((e) => toast(String(e), "err"))} />
       </SettingRow>
       <SettingRow title="Заодно глушить уведомления Windows" desc="Вместе с режимом выключает всплывающие уведомления Windows и включает их обратно, когда режим снят.">
         <Toggle on={g.dnd_windows !== false} onChange={(v) => patch({ dnd_windows: v })} />
+      </SettingRow>
+      <SettingRow title="Помодоро включает «Не беспокоить»" desc="Пока идёт помодоро-таймер на 25 минут, уведомления копятся, а когда он закончится — режим снимется сам.">
+        <Toggle on={g.focus_dnd !== false} onChange={(v) => patch({ focus_dnd: v })} />
       </SettingRow>
       <div className="group-title">Файлы</div>
       <SettingRow title="Папка настроек" desc={info ? info.config_dir : ""}>
@@ -221,6 +229,29 @@ export function General() {
         </button>
       </SettingRow>
     </div>
+  );
+}
+
+function HotCorners() {
+  const [g, patch] = useSection("general");
+  const [list, setList] = useState<{ id: string; label: string }[]>([]);
+  useEffect(() => {
+    api.builtins().then((b) => setList(b ?? []));
+  }, []);
+  const hc = (g.hot_corners as Record<string, string>) ?? { tl: "", tr: "", bl: "", br: "" };
+  const names: [string, string][] = [["tl", "Левый верхний"], ["tr", "Правый верхний"], ["bl", "Левый нижний"], ["br", "Правый нижний"]];
+  return (
+    <>
+      <div className="dim" style={{ fontSize: 12.5, margin: "0 4px 8px" }}>Подведи мышь в угол экрана и задержи на четверть секунды. В играх углы не срабатывают.</div>
+      {names.map(([k, label]) => (
+        <SettingRow key={k} title={label}>
+          <select className="input" style={{ width: 260 }} value={hc[k] ?? ""} onChange={(e) => patch({ hot_corners: { ...hc, [k]: e.target.value } })}>
+            <option value="">Ничего</option>
+            {list.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+          </select>
+        </SettingRow>
+      ))}
+    </>
   );
 }
 

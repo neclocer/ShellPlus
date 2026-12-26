@@ -340,6 +340,9 @@ pub mod imp {
     pub fn foreground_hwnd() -> isize {
         0
     }
+    pub fn window_pid(_h: isize) -> u32 {
+        0
+    }
     pub fn set_foreground(_h: isize) {}
     pub fn foreground_exe_path() -> Option<String> {
         None
