@@ -15,6 +15,7 @@ const ICONS: Record<string, string> = {
   profile: "Layers",
   color: "Pipette",
   mic: "Mic",
+  os: "MessageSquare",
 };
 
 const demo: Note[] = [

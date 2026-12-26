@@ -513,3 +513,71 @@ pub fn mic_muted() -> Option<bool> {
 pub fn set_mic(muted: bool) -> R<()> {
     imp::set_mic(muted)
 }
+
+pub fn match_session<'a>(sessions: &'a [AudioSession], hint: &str) -> Option<&'a AudioSession> {
+    let h = hint.to_lowercase();
+    if h.trim().is_empty() {
+        return None;
+    }
+    let stem = |s: &AudioSession| std::path::Path::new(&s.exe).file_stem().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+    sessions
+        .iter()
+        .filter_map(|s| {
+            let n = s.name.to_lowercase();
+            let st = stem(s);
+            let exe = s.exe.to_lowercase();
+            let score = if !exe.is_empty() && (exe == h || h.ends_with(&format!("\\{st}.exe"))) {
+                100
+            } else if !n.is_empty() && h.starts_with(&n) {
+                80 + n.len() as i32
+            } else if !st.is_empty() && (h.starts_with(&st) || h.contains(&format!(" {st}"))) {
+                60 + st.len() as i32
+            } else if !n.is_empty() && h.contains(&n) {
+                40 + n.len() as i32
+            } else {
+                return None;
+            };
+            Some((score + if s.active { 5 } else { 0 }, s))
+        })
+        .max_by_key(|(sc, _)| *sc)
+        .map(|(_, s)| s)
+}
+
+pub fn step_app(hint: &str, delta: f32) -> Option<(String, f32)> {
+    let list = imp::sessions();
+    let s = match_session(&list, hint)?.clone();
+    let stem = std::path::Path::new(&s.exe).file_name().map(|x| x.to_string_lossy().to_lowercase());
+    let v = (s.volume + delta).clamp(0.0, 1.0);
+    for other in list.iter().filter(|o| o.pid == s.pid || (stem.is_some() && std::path::Path::new(&o.exe).file_name().map(|x| x.to_string_lossy().to_lowercase()) == stem)) {
+        let _ = imp::session_set(other.pid, Some(v), Some(false));
+    }
+    Some((s.name, v))
+}
+
+#[tauri::command]
+pub async fn audio_app_step(app: AppHandle, hint: String, delta: f32) -> Option<(String, f32)> {
+    let r = tauri::async_runtime::spawn_blocking(move || step_app(&hint, delta.clamp(-0.5, 0.5))).await.ok().flatten();
+    if let Some((name, v)) = &r {
+        let _ = app.emit_to("island", "island://osd", json!({"title": name, "level": v}));
+    }
+    r
+}
+
+#[cfg(test)]
+mod match_tests {
+    use super::*;
+
+    fn s(pid: u32, name: &str, exe: &str) -> AudioSession {
+        AudioSession { pid, name: name.into(), exe: exe.into(), volume: 0.5, muted: false, active: true }
+    }
+
+    #[test]
+    fn matches_taskbar_names() {
+        let list = vec![s(1, "chrome", "C:\\Google\\chrome.exe"), s(2, "Spotify", "C:\\Spotify\\Spotify.exe"), s(3, "Discord", "C:\\Discord\\Discord.exe")];
+        assert_eq!(match_session(&list, "Google Chrome - 2 running windows").unwrap().pid, 1);
+        assert_eq!(match_session(&list, "Spotify Premium").unwrap().pid, 2);
+        assert_eq!(match_session(&list, "C:\\Discord\\Discord.exe").unwrap().pid, 3);
+        assert!(match_session(&list, "Блокнот").is_none());
+        assert!(match_session(&list, "").is_none());
+    }
+}

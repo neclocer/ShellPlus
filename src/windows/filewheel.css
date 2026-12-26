@@ -1,0 +1,9 @@
+body[data-window="filewheel"] { background: transparent; }
+.fw-stage { position: fixed; inset: 0; display: grid; place-items: center; }
+.fw { position: relative; width: 520px; height: 520px; }
+.fw svg { position: absolute; inset: 0; filter: drop-shadow(0 20px 40px rgba(0,0,0,.45)); }
+.fw-sector { fill: rgb(var(--panel-rgb) / 0.86); stroke: rgba(255,255,255,.08); stroke-width: 1.5; transition: fill .12s; }
+.fw-sector.on { fill: var(--accent); }
+.fw-label { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--text); pointer-events: none; transition: transform .12s; }
+.fw-label.on { transform: translate(-50%, -50%) scale(1.12); color: #fff; }
+.fw-center { position: absolute; left: 50%; top: 50%; width: 132px; height: 132px; margin: -66px; border-radius: 50%; background: rgb(var(--panel-rgb) / 0.95); border: 2px solid rgb(var(--accent-rgb) / 0.8); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11.5px; text-align: center; padding: 10px; color: var(--text); }

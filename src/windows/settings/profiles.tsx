@@ -1,9 +1,9 @@
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { L } from "../../components/Icon";
 import { HotkeyInput, SettingRow, Seg, Toggle, toast, useConfirm } from "../../components/ui";
-import { inTauri, invoke } from "../../lib/ipc";
+import { api, inTauri, invoke } from "../../lib/ipc";
 import { profilesApi, useProfiles } from "../../lib/profiles";
 import type { Profile } from "../../lib/types";
 import { Head, useSection } from "./sections";
@@ -186,6 +186,99 @@ export function LauncherSettings() {
       </SettingRow>
       <SettingRow title="Показывать открытые окна">
         <Toggle on={l.show_windows !== false} onChange={(v) => patch({ show_windows: v })} />
+      </SettingRow>
+    </div>
+  );
+}
+
+interface OsStatus {
+  windows: boolean;
+  identity: boolean;
+  access: string;
+  dev_mode: boolean;
+  registered: boolean;
+  polling: boolean;
+}
+
+export function WindowsFilesSettings() {
+  const [g, patch] = useSection("general");
+  const [os, setOs] = useState<OsStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [kept, setKept] = useState<string[]>([]);
+  const [exclude, setExclude] = useState(((g.keeper_exclude as string[]) ?? []).join(", "));
+  const load = () => {
+    if (!inTauri) return setOs({ windows: true, identity: false, access: "no_identity", dev_mode: false, registered: false, polling: false });
+    invoke<OsStatus>("os_notif_status").then(setOs).catch(() => {});
+    invoke<string[]>("keeper_list").then(setKept).catch(() => {});
+  };
+  useEffect(load, []);
+  const run = (cmd: string) => {
+    setBusy(true);
+    invoke<string>(cmd).then((m) => m && toast(m)).catch((e) => toast(String(e), "err")).finally(() => (setBusy(false), load()));
+  };
+  const accessText: Record<string, string> = {
+    allowed: "Доступ есть, уведомления других программ приходят на остров",
+    denied: "Windows запретила доступ. Разреши его в Параметры → Конфиденциальность → Уведомления",
+    unspecified: "Пакет работает, осталось разрешить доступ",
+    no_identity: os?.registered ? "Пакет создан, но ShellPlus запущен без него. Перезапусти программу" : "Нужен пакет рядом с exe, без него Windows не отдаёт уведомления",
+  };
+  return (
+    <div>
+      <Head title="Окна и файлы" sub="Колесо действий при перетаскивании файла, перетаскивание сквозь окна, громкость колесом мыши, запоминание мест окон, монитор мелькнувших окон и уведомления других программ." />
+      <div className="group-title">Уведомления других программ</div>
+      <div className="dim" style={{ fontSize: 12.5, margin: "0 4px 8px", lineHeight: 1.5 }}>
+        Windows отдаёт уведомления только программам с «удостоверением пакета». ShellPlus регистрирует маленький пакет рядом со своим exe (sparse package) и просит доступ к уведомлениям. Для неподписанного пакета в Windows должен быть включён режим разработчика (Параметры → Система → Для разработчиков). После регистрации ShellPlus нужно перезапустить.
+      </div>
+      <SettingRow title="Состояние" desc={os ? accessText[os.access] ?? os.access : "…"}>
+        <span className={"badge"}>{os?.access === "allowed" ? "работает" : os?.identity ? "ждёт доступа" : "выключено"}</span>
+      </SettingRow>
+      {os && !os.dev_mode && !os.identity && (
+        <SettingRow title="Режим разработчика выключен" desc="Без него Windows не зарегистрирует неподписанный пакет.">
+          <button className="btn" onClick={() => invoke("run_action", { action: { type: "open", path: "ms-settings:developers" } })}>Открыть параметры</button>
+        </SettingRow>
+      )}
+      <div className="row" style={{ gap: 8, margin: "6px 0 10px" }}>
+        {!os?.identity && <button className="btn primary" disabled={busy} onClick={() => run("os_notif_setup")}><L name="BellRing" size={15} /> Зарегистрировать пакет</button>}
+        {os?.identity && os.access !== "allowed" && <button className="btn primary" disabled={busy} onClick={() => run("os_notif_request")}><L name="Check" size={15} /> Разрешить доступ</button>}
+        {os?.registered && <button className="btn" disabled={busy} onClick={() => run("os_notif_remove")}>Удалить пакет</button>}
+      </div>
+      <SettingRow title="Показывать их на острове">
+        <Toggle on={g.os_notifications !== false} onChange={(v) => patch({ os_notifications: v })} />
+      </SettingRow>
+
+      <div className="group-title">Колесо действий для файлов</div>
+      <SettingRow title="Колесо при перетаскивании" desc="Начни тащить файл из Проводника или с рабочего стола и нажми клавишу: появится колесо. Отпусти файл на действии: JPG, PNG, WebP, сжать, убрать однотонный фон, ZIP, квадрат, в буфер, путь, кто держит файл. Всё делается на компьютере, новые файлы кладутся рядом.">
+        <Toggle on={g.file_wheel !== false} onChange={(v) => patch({ file_wheel: v })} />
+      </SettingRow>
+      <SettingRow title="Клавиша">
+        <Seg value={(g.file_wheel_key as string) ?? "alt"} onChange={(v) => patch({ file_wheel_key: v })} options={[{ id: "alt", label: "Alt" }, { id: "ctrl", label: "Ctrl" }, { id: "shift", label: "Shift" }]} />
+      </SettingRow>
+      <SettingRow title="Перетаскивание сквозь окна" desc="Тащишь файл из Проводника и жмёшь Shift — окно Проводника становится прозрачным для мыши, и файл можно бросить в окно позади него. После отпускания всё возвращается. Не работает, если для колеса выбран Shift.">
+        <Toggle on={!!g.drag_through} onChange={(v) => patch({ drag_through: v })} />
+      </SettingRow>
+
+      <div className="group-title">Громкость колесом мыши</div>
+      <SettingRow title="Над значком программы" desc="Крути колесо над значком в доке или на панели задач Windows — меняется громкость этой программы, остров показывает уровень.">
+        <Toggle on={g.wheel_volume !== false} onChange={(v) => patch({ wheel_volume: v })} />
+      </SettingRow>
+
+      <div className="group-title">Места окон</div>
+      <SettingRow title="Запоминать, где были окна" desc="Когда программа снова открывает окно, ShellPlus ставит его туда, где оно было в прошлый раз, с тем же размером. Для каждого набора мониторов место своё, а окно за пределами экранов переедет в центр.">
+        <Toggle on={!!g.window_keeper} onChange={(v) => patch({ window_keeper: v })} />
+      </SettingRow>
+      <SettingRow title="Не трогать программы" desc="Имена exe через запятую.">
+        <input className="input mono" style={{ width: 300 }} value={exclude} placeholder="obs64.exe, game.exe" onChange={(e) => setExclude(e.target.value)} onBlur={() => patch({ keeper_exclude: exclude.split(/[,;\s]+/).filter(Boolean) })} />
+      </SettingRow>
+      <SettingRow title={`Запомнено программ: ${kept.length}`} desc={kept.slice(0, 12).join(", ")}>
+        <button className="btn" disabled={kept.length === 0} onClick={() => invoke("keeper_forget", { exe: null }).then(load)}>Забыть все</button>
+      </SettingRow>
+
+      <div className="group-title">Монитор мелькнувших окон</div>
+      <SettingRow title="Следить всегда" desc="Без этой галочки список пишется, только пока открыт монитор. Слежение раз в 0,2 с немного грузит процессор.">
+        <Toggle on={!!g.ghost_always} onChange={(v) => patch({ ghost_always: v })} />
+      </SettingRow>
+      <SettingRow title="Открыть монитор" desc="Что мелькнуло и пропало, какая программа держит файл.">
+        <button className="btn" onClick={() => api.openWindow("ghost")}><L name="ScanEye" size={15} /> Открыть</button>
       </SettingRow>
     </div>
   );

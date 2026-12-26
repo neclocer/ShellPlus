@@ -116,6 +116,7 @@ pub const BUILTINS: &[(&str, &str)] = &[
     ("desktop_prev", "Предыдущий рабочий стол"),
     ("desktop_new", "Новый рабочий стол"),
     ("task_view", "Все окна и рабочие столы"),
+    ("ghost_monitor", "Монитор: мелькнувшие окна и кто держит файл"),
     ("snap_left", "Окно: левая половина"),
     ("snap_right", "Окно: правая половина"),
     ("snap_top", "Окно: верхняя половина"),
@@ -260,6 +261,7 @@ async fn builtin(app: &AppHandle, name: &str, arg: Option<&str>) -> Result<Strin
         }
         "control_center" => crate::windows_mgr::open_island_tab(app, "control"),
         "notifications" => crate::windows_mgr::open_island_tab(app, "notifications"),
+        "ghost_monitor" => crate::windows_mgr::open_tool(app, "ghost", arg.unwrap_or("")).map_err(|e| e.to_string())?,
         "desktop_next" => crate::control::virtual_desktop("next")?,
         "desktop_prev" => crate::control::virtual_desktop("prev")?,
         "desktop_new" => crate::control::virtual_desktop("new")?,

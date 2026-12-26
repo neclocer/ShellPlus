@@ -37,6 +37,7 @@ const CARD_SPRING = { type: "spring" as const, stiffness: 520, damping: 22 };
 interface Card extends IslandNotify {
   id: number;
   cover?: string | null;
+  level?: number;
 }
 
 export default function Island() {
@@ -82,7 +83,7 @@ export default function Island() {
       if (queue.current.length) showNext();
       return;
     }
-    const t = setTimeout(showNext, 3000);
+    const t = setTimeout(showNext, card.kind === "osd" ? 1400 : 3000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card]);
@@ -113,6 +114,15 @@ export default function Island() {
       }),
     );
     un.push(on("notif://read", () => (unread.current = 0, setBadge(0))));
+    un.push(
+      on<{ title: string; level: number }>("island://osd", (o) => {
+        const c: Card = { kind: "osd", title: o.title, body: `${Math.round(o.level * 100)}%`, icon: o.level === 0 ? "VolumeX" : "Volume2", id: cardId.current++, level: o.level };
+        if (cardRef.current?.kind === "osd" || !cardRef.current) {
+          cardRef.current = c;
+          setCard(c);
+        } else queue.current.unshift(c);
+      }),
+    );
     const local = (e: Event) => pushCard((e as CustomEvent<IslandNotify>).detail);
     window.addEventListener("island-card", local);
     return () => {
@@ -340,7 +350,14 @@ export default function Island() {
               <CardIcon card={card} />
               <div className="grow">
                 <div className="card-title ellipsis">{card.title}</div>
-                {card.body && <div className="card-body ellipsis">{card.body}</div>}
+                {card.level !== undefined ? (
+                  <div className="row" style={{ gap: 8 }}>
+                    <div className="cc-bar grow" style={{ height: 6 }}><i style={{ width: `${card.level * 100}%` }} /></div>
+                    <span className="num dim" style={{ fontSize: 12 }}>{card.body}</span>
+                  </div>
+                ) : (
+                  card.body && <div className="card-body ellipsis">{card.body}</div>
+                )}
               </div>
             </motion.div>
           ) : thin ? (

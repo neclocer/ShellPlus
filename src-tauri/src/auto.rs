@@ -91,7 +91,7 @@ pub fn start(app: &AppHandle) {
                         .unwrap_or_default();
                 }
                 if any && !busy && !crate::system::imp::mouse_left_down() {
-                    if let Ok(p) = app.cursor_position() {
+                    if let Some(p) = crate::filewheel::cursor().map(|(x, y)| tauri::PhysicalPosition::new(x, y)) {
                         let hit = mons
                             .iter()
                             .find(|(x, y, w, h)| p.x >= *x && p.x < x + w && p.y >= *y && p.y < y + h)

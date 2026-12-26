@@ -232,9 +232,13 @@ import {
   ScanEye,
   CornerDownLeft,
   Globe2,
+  Crop,
+  MessageSquare,
 } from "lucide-react";
 
 export const ICONS: Record<string, LucideIcon> = {
+  Crop,
+  MessageSquare,
   Pipette,
   BluetoothOff,
   MicOff,

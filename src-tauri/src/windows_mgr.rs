@@ -311,6 +311,7 @@ pub fn open_tool(app: &AppHandle, kind: &str, arg: &str) -> tauri::Result<()> {
         "files" => ("ShellPlus — файлы серверов", 1280.0, 780.0),
         "themes" => ("ShellPlus — выбор дизайна", 1100.0, 720.0),
         "explorer" => ("ShellPlus — проводник", 1180.0, 740.0),
+        "ghost" => ("ShellPlus — монитор окон и файлов", 900.0, 640.0),
         _ => ("ShellPlus", 900.0, 600.0),
     };
     let existed = app.get_webview_window(kind).is_some();

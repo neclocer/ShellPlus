@@ -25,6 +25,7 @@ pub fn apply_section(app: &AppHandle, name: &str, value: Value) -> R<()> {
 pub fn after_section_change(app: &AppHandle, name: &str) {
     match name {
         "general" => {
+            crate::ghost::ensure(app);
             hotkeys::register_all(app);
             sync_autostart(app);
         }
@@ -233,7 +234,7 @@ pub async fn window_ready(app: AppHandle, window: WebviewWindow) {
     tracing::info!("окно {label}: интерфейс готов");
     match label.as_str() {
         "island" => windows_mgr::apply_island_visibility(&app),
-        "wheel" | "clipboard" => {}
+        "wheel" | "clipboard" | "filewheel" => {}
         "shot" => {
             let _ = window.show();
             let _ = window.set_focus();

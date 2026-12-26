@@ -265,6 +265,18 @@ function DockIcon({ item, size, magnify, mouseX, tip, onTip, onMenu, onReorder }
   const w = useMagnify(ref, mouseX, size, magnify);
   const src = useAppIcon(item.path, item.windows[0]?.hwnd, item.aumid ?? item.windows[0]?.aumid);
   const [bounce, setBounce] = useState(0);
+  const [vol, setVol] = useState<{ name: string; v: number } | null>(null);
+  const volTimer = useRef<number | undefined>(undefined);
+  const onWheel = (e: React.WheelEvent) => {
+    if (item.windows.length === 0 || useApp.getState().config?.general.wheel_volume === false) return;
+    const hint = item.path || item.windows[0]?.exe || item.label;
+    invoke<[string, number] | null>("audio_app_step", { hint, delta: e.deltaY < 0 ? 0.05 : -0.05 }).then((r) => {
+      if (!r) return;
+      setVol({ name: r[0], v: r[1] });
+      clearTimeout(volTimer.current);
+      volTimer.current = window.setTimeout(() => setVol(null), 1300);
+    });
+  };
   const click = () => {
     if (item.windows.length === 0) {
       setBounce((b) => b + 1);
@@ -287,6 +299,7 @@ function DockIcon({ item, size, magnify, mouseX, tip, onTip, onMenu, onReorder }
         onTip(true, b ? b.left + b.width / 2 : 0);
       }}
       onMouseLeave={() => onTip(false, 0)}
+      onWheel={onWheel}
       onClick={click}
       onContextMenu={(e) => (e.preventDefault(), onMenu(e.clientX - 100))}
     >
@@ -305,7 +318,13 @@ function DockIcon({ item, size, magnify, mouseX, tip, onTip, onMenu, onReorder }
       </motion.div>
       {item.windows.length > 0 && <span className={"dock-dot" + (item.windows.some((x) => x.active) ? " active" : "")} />}
       <AnimatePresence>
-        {tip && (
+        {vol ? (
+          <motion.div key="vol" className="dock-tip glass" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 150 }}>
+            <L name={vol.v === 0 ? "VolumeX" : "Volume2"} size={14} />
+            <div className="cc-bar" style={{ flex: 1, height: 5 }}><i style={{ width: `${vol.v * 100}%` }} /></div>
+            <span className="num">{Math.round(vol.v * 100)}%</span>
+          </motion.div>
+        ) : tip && (
           <motion.div className="dock-tip glass" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             {item.windows.length === 1 ? item.windows[0].title : item.label}
           </motion.div>

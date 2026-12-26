@@ -37,7 +37,12 @@ layered on top of the normal Windows desktop. Nothing in Windows is replaced or 
 | **Profiles** | Save wallpaper, theme, island, dock, widgets and music as one profile and switch in one click, by hotkey, from search, automatically when an app is open, or every day at a set time. Export and import `.shellprofile` files. |
 | **Search** | Alt+Space opens a launcher: apps from Start and the Store, open windows, Windows settings, ShellPlus actions, profiles, SSH servers and snippets, clipboard history (`v text`), a calculator, paths, sites, web search and `> command`. |
 | **Visualizer** | A real spectrum of the system sound (own FFT over WASAPI loopback) in 12 styles: in the collapsed island, as an island block, a widget and a live wallpaper. |
-| **Notifications** | Every island card lands in a notification center with history. Do not disturb keeps cards quiet and can mute Windows toasts too; a pomodoro turns it on by itself. |
+| **Notifications** | Every island card lands in a notification center with history. Notifications from other apps show on the island too, once ShellPlus registers its small sparse package and you allow access (Settings → Windows and files). Do not disturb keeps cards quiet and can mute Windows toasts too; a pomodoro turns it on by itself. |
+| **File wheel** | Start dragging a file from Explorer or the desktop and press Alt: a wheel appears. Drop the file on a sector to convert to JPG/PNG/WebP, compress, remove a plain background, square-crop, zip, copy, copy the path or see which program holds it. Everything runs locally; results go next to the original. |
+| **Drag through** | While dragging from Explorer, press Shift and the Explorer window lets the mouse through, so you can drop into the window behind it. Off by default. |
+| **Wheel volume** | Scroll over an app icon in the dock or on the Windows taskbar to change that app's volume; the island shows the level. |
+| **Window places** | Remembers where each app's window was and how big, per monitor setup, and puts it back next time. Windows that end up off screen move to the center. Off by default. |
+| **Flash monitor** | Lists windows and processes that appeared for a moment and vanished, and shows which program holds a file (Restart Manager), with an option to end it. |
 | **Windows** | Layouts (halves, quarters, thirds, center, next monitor) as actions for the wheel, search and hot corners. Hot corners run any action. |
 | **Music** | Works with any player that talks to Windows media controls (SMTC). Cover art, seeking, synced lyrics from [LRCLIB](https://lrclib.net) and a floating lyrics window. |
 | **Radial menu** | Opens on a hotkey (Alt+Q by default). Launch apps and sites, send key combos, type text, run scripts or server commands, nest sub-menus. Built in a node-graph editor. |
@@ -123,6 +128,9 @@ When reporting a bug, the newest file in `%LOCALAPPDATA%\ShellPlus\logs` helps a
 - **Wallpaper Engine scenes** are rebuilt only partly: puppet-warp animation, scripts, text layers, most effects and
   some particle systems are skipped. Scenes that rely on them will look different.
 - **Tray icons** of other apps can't be read reliably on Windows 11, so the dock opens the real Windows tray instead.
+- **Notifications from other apps** need package identity. ShellPlus registers an unsigned sparse package next to its
+  exe, which Windows accepts only with Developer Mode on. Without it the island shows only its own cards.
+- **Background removal** in the file wheel works for plain backgrounds (product shots, screenshots), not for photos.
 - The UI is in Russian for now. Translations are welcome.
 
 ## Contributing

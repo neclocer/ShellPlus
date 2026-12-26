@@ -7,6 +7,11 @@ pub mod launcher;
 pub mod layout;
 pub mod auto;
 pub mod notif;
+pub mod osnotif;
+pub mod filewheel;
+pub mod ghost;
+pub mod keeper;
+pub mod wheelvol;
 pub mod profiles;
 pub mod commands_ssh;
 pub mod config;
@@ -144,6 +149,11 @@ pub fn run() {
             tools::start_clipboard(&handle);
             start_config_watch(handle.clone());
             auto::start(&handle);
+            osnotif::start(&handle);
+            filewheel::start(&handle);
+            keeper::start(&handle);
+            wheelvol::start(&handle);
+            ghost::ensure(&handle);
 
             if !errors.is_empty() {
                 let h = handle.clone();
@@ -304,6 +314,20 @@ pub fn run() {
             desktop::mem_usage,
             desktop::stats_listen,
             tools::shot_pick,
+            osnotif::os_notif_status,
+            osnotif::os_notif_setup,
+            osnotif::os_notif_remove,
+            osnotif::os_notif_request,
+            filewheel::file_action,
+            filewheel::filewheel_hide,
+            ghost::ghost_list,
+            ghost::ghost_clear,
+            ghost::ghost_watch,
+            ghost::file_lockers,
+            ghost::process_kill,
+            keeper::keeper_forget,
+            keeper::keeper_list,
+            control::audio_app_step,
         ])
         .build(tauri::generate_context!())
         .expect("не удалось запустить ShellPlus")

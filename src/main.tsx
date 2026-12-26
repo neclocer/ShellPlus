@@ -24,6 +24,8 @@ const Wallpaper = lazy(() => import("./windows/Wallpaper"));
 const Mascot = lazy(() => import("./windows/Mascot"));
 const Explorer = lazy(() => import("./windows/Explorer"));
 const Launcher = lazy(() => import("./windows/Launcher"));
+const FileWheel = lazy(() => import("./windows/FileWheel"));
+const GhostWindow = lazy(() => import("./windows/Ghost"));
 
 function screenFor(label: string) {
   switch (label) {
@@ -57,6 +59,10 @@ function screenFor(label: string) {
       return <Explorer />;
     case "launcher":
       return <Launcher />;
+    case "filewheel":
+      return <FileWheel />;
+    case "ghost":
+      return <GhostWindow />;
     default:
       return <Placeholder label={label} />;
   }
@@ -74,7 +80,7 @@ function Root() {
     document.body.classList.toggle("game-mode", game);
   }, [game]);
   const rm = reducedMotion(general) || game;
-  const appWindow = !["island", "wheel", "lyrics", "dock", "widgets", "wallpaper", "mascot", "clipboard", "shot", "launcher"].includes(label);
+  const appWindow = !["island", "wheel", "lyrics", "dock", "widgets", "wallpaper", "mascot", "clipboard", "shot", "launcher", "filewheel"].includes(label);
   return (
     <MotionConfig reducedMotion={rm ? "always" : "never"}>
       <Suspense fallback={null}>{screenFor(label)}</Suspense>
