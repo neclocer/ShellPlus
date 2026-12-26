@@ -94,6 +94,9 @@ rustup target add x86_64-pc-windows-gnu   # plus mingw-w64
 cargo build --release --target x86_64-pc-windows-gnu --features custom-protocol
 ```
 
+The Telegram module needs `tdjson.dll` (TDLib) next to the exe. Release archives include it;
+`scripts/build-tdlib-mingw.sh` builds it on Linux with MinGW-w64 (takes about half an hour).
+
 The UI also runs in a normal browser with demo data, which is handy for styling: run `npm run dev`
 and open `http://localhost:5173/?w=settings` (or `island`, `wheel`, `editor`, `lyrics`, `dock`).
 

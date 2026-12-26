@@ -409,6 +409,7 @@ src-tauri/src/update.rs + «О программе». Программа чита
   чатов, не заглушённых; когда активно окно Telegram, карточка не всплывает.
 - Остров: карточка `telegram` (5 с, по клику открывает вкладку с этим чатом), вкладка Telegram со списком последних
   чатов, лентой сообщений и полем ответа (sendMessage, после ответа viewMessages).
-- TDLib для Windows собран здесь кросс-компиляцией MinGW (OpenSSL 3.0 и zlib статически). Лицензии TDLib (BSL-1.0),
+- TDLib 1.8.73 для Windows собран кросс-компиляцией MinGW скриптом `scripts/build-tdlib-mingw.sh` (OpenSSL 3.0 и
+  zlib статически, рядом нужен libwinpthread-1.dll). Лицензии TDLib (BSL-1.0),
   OpenSSL (Apache-2.0) и zlib лежат в `release/THIRD_PARTY_NOTICES.txt` архива.
 - На настоящей Windows и с настоящим аккаунтом не проверялось.
